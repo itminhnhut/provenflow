@@ -27,6 +27,8 @@ WIDTH = 160
 PER_KIND = 40
 # User entries Claude Code writes itself: background-task results and the output of a local slash command.
 SYSTEM_TEXT = ("<task-notification>", "<local-command-")
+# A PreToolUse deny reaches the transcript as an error tool result, not as a hook attachment.
+PRE_TOOL_DENY = re.compile(r"^(PreToolUse:\S+) hook error: ")
 
 
 class ShapeError(Exception):
@@ -52,10 +54,15 @@ def text_of(content: object) -> str:
     return ""
 
 
+def result_signal(text: str) -> tuple:
+    deny = PRE_TOOL_DENY.match(text)
+    return (f"hook-block {deny.group(1)}", text[deny.end():]) if deny else ("tool-error", text)
+
+
 def user_signals(entry: dict) -> list:
     content = entry.get("message", {}).get("content")
     if isinstance(content, list) and any(isinstance(i, dict) and i.get("type") == "tool_result" for i in content):
-        return [("tool-error", text_of(i.get("content"))) for i in content
+        return [result_signal(text_of(i.get("content"))) for i in content
                 if isinstance(i, dict) and i.get("type") == "tool_result" and i.get("is_error") is True]
     if entry.get("isMeta") or entry.get("isCompactSummary"):
         return []

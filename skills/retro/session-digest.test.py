@@ -71,6 +71,11 @@ CASES = [
     ("a hook block is listed with its message",
      lambda: run(base() + [block("report-guard: missing Checked")]),
      lambda p: any("hook-block Stop" in l and "missing Checked" in l and "L4" in l for l in p.stdout.splitlines())),
+    ("a PreToolUse deny (an error tool result 'PreToolUse:<Tool> hook error:') is a hook block",
+     lambda: run(base() + [assistant("t2"), result("PreToolUse:Write hook error: Source files may not change yet",
+                                                    True, "t2")]),
+     lambda p: any("hook-block PreToolUse:Write" in l and "Source files may not change yet" in l
+                   and "hook error" not in l for l in p.stdout.splitlines()) and "tool-error" not in p.stdout),
     ("a non-blocking hook error is listed as a crash",
      lambda: run(base() + [{"type": "attachment", "attachment": {"type": "hook_non_blocking_error",
                  "hookName": "PostToolUse", "stderr": "Traceback: KeyError 'x'"}}]),
