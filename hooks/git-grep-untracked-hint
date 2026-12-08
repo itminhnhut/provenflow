@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""
+PostToolUse(Bash): say when a `git grep` skipped untracked files. A hint, never a block.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+
+GIT_GREP = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?grep\b")
+SCOPED = re.compile(r"--untracked|--cached|--no-index")
+
+
+def untracked_count(root: str) -> int:
+    proc = subprocess.run(["git", "-C", root, "ls-files", "-o", "--exclude-standard"],
+                          capture_output=True, text=True, timeout=3)
+    if proc.returncode != 0:
+        return 0
+    return len([line for line in proc.stdout.splitlines() if line.strip()])
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        if not isinstance(payload, dict) or payload.get("tool_name") != "Bash":
+            return 0
+        tool_input = payload.get("tool_input")
+        command = tool_input.get("command") if isinstance(tool_input, dict) else None
+        if not isinstance(command, str) or not GIT_GREP.search(command) or SCOPED.search(command):
+            return 0
+        root = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
+        count = untracked_count(root)
+    except Exception as error:  # a hint must never break a tool call
+        print(f"git-grep-untracked-hint: {type(error).__name__}: {error}", file=sys.stderr)
+        return 0
+    if count == 0:
+        return 0
+    context = (f"`git grep` không tìm trong {count} file chưa track của repo (`git -C {root} ls-files -o "
+               "--exclude-standard`). Cần một danh sách đủ (importer, bản giả) thì chạy lại với `--untracked` ."
+               "")
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": payload.get("hook_event_name"),
+                                             "additionalContext": context}}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

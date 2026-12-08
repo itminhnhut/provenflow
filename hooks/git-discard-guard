@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""
+PreToolUse(Bash): refuse a git command that throws away uncommitted work (checkout --, restore,
+reset --hard, clean, stash, switch -f) and say what to run instead. Any crash passes.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+
+from _script_body import with_scripts
+from _shell_vars import expand
+
+HEREDOC_BODY = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", re.S)
+QUOTED = re.compile(r"'([^']*)'|\"([^\"]*)\"")
+SPLIT = re.compile(r"&&|\|\||[;|&\n]")
+REDIRECT = re.compile(r"^\d*[<>]")
+ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
+GLOBAL_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
+REASON = ("Lệnh git này xoá sửa đổi chưa commit trong cây; cây chính có nhiều session dùng chung, nên có thể mất việc "
+          "của session khác. Không chạy lại. Muốn bỏ sửa của chính mình: `git diff -- <file> > /tmp/<tên>.patch` để "
+          "giữ bản cũ, rồi Edit trả từng chỗ (bản ở HEAD: `git show HEAD:<file>`). Bỏ stage mà giữ sửa: "
+          "`git restore --staged <file>`. Trong worktree phụ, trả từng file: `git checkout -- <file> <file>`.")
+
+
+def linked_tree(folder: str) -> bool:
+    """True when the nearest `.git` above `folder` is a file: a linked worktree, not the main one."""
+    here = os.path.abspath(folder)
+    while True:
+        marker = os.path.join(here, ".git")
+        if os.path.exists(marker):
+            return os.path.isfile(marker)
+        parent = os.path.dirname(here)
+        if parent == here:
+            return False
+        here = parent
+
+
+def split_git(words: list, folder: str) -> tuple:
+    """(subcommand, its args, the tree folder) for `git [global options] <sub> …`, or (None, [], folder)."""
+    index = 1
+    while index < len(words) and words[index].startswith("-"):
+        option = words[index].split("=", 1)[0]
+        if option in GLOBAL_WITH_VALUE and "=" not in words[index]:
+            if option == "-C" and index + 1 < len(words):
+                folder = os.path.join(folder, words[index + 1])
+            index += 1
+        index += 1
+    if index >= len(words):
+        return None, [], folder
+    return words[index], [word for word in words[index + 1:] if not REDIRECT.match(word)], folder
+
+
+def paths_named(args: list, folder: str) -> tuple:
+    """(pathspecs, whether every one is a single existing file). After `--` every word is a path."""
+    if "--" in args:
+        specs = args[args.index("--") + 1:]
+    else:
+        specs = [word for word in args if not word.startswith("-") and (
+            os.path.exists(os.path.join(folder, word)) or tracked_file(word, folder))]
+    files = bool(specs) and all("*" not in spec and (os.path.isfile(os.path.join(folder, spec))
+                                                     or tracked_file(spec, folder)) for spec in specs)
+    return specs, files
+
+
+def tracked_file(spec: str, folder: str) -> bool:
+    """True when git tracks exactly the file `spec` in `folder`, even if it was deleted from the tree."""
+    if not linked_tree(folder) or os.path.exists(os.path.join(folder, spec)):
+        return False
+    try:
+        listed = subprocess.run(["git", "-C", folder, "ls-files", "--", spec], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return False  # unknown: judged as a path that may hold work
+    return listed.returncode == 0 and listed.stdout.splitlines() == [os.path.normpath(spec)]
+
+
+def unquote(match: re.Match) -> str:
+    """A quoted single word is that word (a path); quoted text with spaces or separators is not a command."""
+    text = match.group(1) if match.group(1) is not None else match.group(2)
+    return text if text and not re.search(r"\s|&&|\|\||[;|&]", text) else "''"
+
+
+def discards(sub: str, args: list, folder: str) -> bool:
+    flags = {word for word in args if word.startswith("-")}
+    if sub in ("checkout", "restore"):
+        if sub == "restore" and flags & {"--staged", "-S"} and not flags & {"--worktree", "-W"}:
+            return False
+        specs, files = paths_named(args, folder)
+        forced = bool(flags & {"-f", "--force", "-p", "--patch"})
+        if sub == "checkout" and not specs and not forced:
+            return False  # a branch switch: git itself refuses to overwrite local changes
+        return not (linked_tree(folder) and files and not forced)
+    if sub == "reset":
+        return bool(flags & {"--hard", "--merge"})
+    if sub == "clean":
+        return not any(flag == "--dry-run" or re.match(r"^-[a-zA-Z]*n", flag) for flag in flags)
+    if sub == "stash":
+        return not (args and args[0] in ("list", "show"))
+    if sub == "switch":
+        return bool(flags & {"-f", "--force", "--discard-changes"})
+    return False
+
+
+def reason(command: str, cwd: str) -> str | None:
+    # a `/tmp` script the command runs is judged as if typed
+    bare = QUOTED.sub(unquote, expand(HEREDOC_BODY.sub("", with_scripts(command))))
+    folder = cwd
+    for part in SPLIT.split(bare):
+        words = part.split()
+        while words and ASSIGNMENT.match(words[0]):  # `GIT_X=1 git checkout -- .` runs git all the same
+            words = words[1:]
+        if len(words) >= 2 and words[0] == "cd":
+            folder = os.path.join(folder, words[1])
+            continue
+        if not words or words[0] != "git":
+            continue
+        sub, args, tree = split_git(words, folder)
+        if sub and discards(sub, args, tree):
+            return REASON
+    return None
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
+        command = tool_input.get("command") if isinstance(tool_input, dict) else None
+        cwd = str(payload.get("cwd") or os.getcwd())
+        found = reason(command, cwd) if isinstance(command, str) else None
+    except Exception as error:  # a broken guard must never block a working command
+        print(f"git-discard-guard: {type(error).__name__}: {error}", file=sys.stderr)
+        return 0
+    if found:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": found}},
+            ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

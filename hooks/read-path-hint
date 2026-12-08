@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""
+PreToolUse(Read): a missing path inside the project is answered with the tracked files of that name.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+
+REPO = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+MAX_LINES = 10
+
+
+def reason_for(tool_input: object) -> str | None:
+    if not isinstance(tool_input, dict):
+        return None
+    path = tool_input.get("file_path")
+    if not isinstance(path, str) or not path or os.path.exists(path):
+        return None
+    real = os.path.realpath(path)
+    if not real.startswith(REPO + os.sep):
+        return None
+    name = os.path.basename(real)
+    listing = subprocess.run(["git", "-C", REPO, "ls-files", f"*{name}*"], capture_output=True, text=True,
+                             timeout=3).stdout.split("\n")
+    found = [line for line in listing if line][:MAX_LINES]
+    head = f"`{path}` không tồn tại."
+    if not found:
+        return f"{head} Không có file tracked nào tên `{name}` (`git ls-files '*{name}*'`). Kiểm tên bằng `git ls-files`."
+    return f"{head} File tracked cùng tên (`git ls-files '*{name}*'`, tối đa {MAX_LINES}):\n" + "\n".join(
+        os.path.join(REPO, line) for line in found)
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        reason = reason_for(payload.get("tool_input")) if isinstance(payload, dict) else None
+    except Exception as error:  # a broken hint must never block a working read
+        print(f"read-path-hint: {type(error).__name__}: {error}", file=sys.stderr)
+        return 0
+    if not reason:
+        return 0
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}},
+        ensure_ascii=False))
+    print(reason, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

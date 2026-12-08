@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""
+Stop: a message whose last line asks for `commit` must carry `**Đã kiểm**` and `**Chưa kiểm**`.
+
+Skipped when `stop_hook_active`, so it sends the message back once and never loops. Any crash passes.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import unicodedata
+
+ASKS_COMMIT = re.compile(r"(gõ|trả lời|reply|type)\b[^\n]*\bcommit\b", re.I)
+REQUIRED = ("**Đã kiểm**", "**Chưa kiểm**")
+
+
+def missing(message: str) -> list:
+    text = unicodedata.normalize("NFC", message).strip()
+    if not text or not ASKS_COMMIT.search(text.splitlines()[-1]):
+        return []
+    return [part for part in REQUIRED if part not in text]
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        if payload.get("stop_hook_active"):
+            return 0
+        absent = missing(str(payload.get("last_assistant_message") or ""))
+    except Exception as error:  # a broken guard must never hold a session
+        print(f"report-guard: {type(error).__name__}: {error}", file=sys.stderr)
+        return 0
+    if absent:
+        print(json.dumps({"decision": "block", "reason": (
+            f"Xin `commit` mà báo cáo thiếu {', '.join(absent)}. Gửi lại báo cáo có đủ: mỗi lệnh đã chạy và kết quả "
+            "thật, và những gì chưa kiểm (hoặc `không có` kèm lý do).")}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

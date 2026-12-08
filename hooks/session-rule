@@ -1,0 +1,3 @@
+#!/bin/sh
+# SessionStart: stdout becomes context. Holds the one rule that must apply when no skill was invoked.
+echo "provenflow: skills that fit the task still apply. After changing code, run it (its test, or a short call of what changed) before you say it works. No shell to run it: start no agent for that, say what was not run."

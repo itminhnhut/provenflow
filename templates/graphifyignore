@@ -1,0 +1,4 @@
+# provenflow: graphify maps code only. Read after .gitignore (gitignore syntax); it can only exclude more.
+# Docs, papers and images would go through an LLM provider; plans and the wiki are read as files instead.
+docs/
+*.md

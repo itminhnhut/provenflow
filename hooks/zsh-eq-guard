@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""
+PreToolUse(Bash), zsh only: refuse a script read from stdin and a `$?` read after a pipe. Any crash
+passes. `==` words and unmatched globs are not judged: `shell-options` turns those zsh options off.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+
+from _script_body import with_scripts
+
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2(?=[\n;)]|$)", re.DOTALL)
+QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"|\\.")
+COMMENT = re.compile(r"(?:^|(?<=\s))#[^\n]*")
+
+# First check: a script read from stdin, `python3 -` / `node -` (flags may come
+# first). Write the script to a file instead; with no stdin the command hangs until the tool timeout.
+STDIN_SCRIPT = re.compile(r"(?:^|[\s;|&(])((?:python3?|node)(?:\s+-[A-Za-z]+)*\s+-)(?=$|[\s;|&)<])")
+
+# Second check: a pipeline's exit status is its last stage's, so
+# `cmd | tail -3; echo $?` reads tail's (always 0). The `$?` must sit in the command that follows right after.
+PIPE_TO_FILTER = re.compile(r"\|\s*(tail|head|grep)\b(?:2>&1|[^|;&\n])*(?!\|(?!\|))")
+NEXT_READS_STATUS = re.compile(r"\s*(?:;|&&|\n)\s*[^;&\n|]*\$\?")
+PIPE_AWARE = re.compile(r"\bpipefail\b|\$\{?pipestatus|\bPIPESTATUS\b", re.IGNORECASE)
+
+
+def piped_status(command: str) -> str | None:
+    """The `tail`/`head`/`grep` stage whose pipeline's `$?` the very next command reads, or None. The status of
+    `cmd | tail` is `tail`'s (a failing typecheck read `exit=0`). Quoted text is
+    kept, since `echo "exit=$?"` is the usual shape; `pipefail` or `$pipestatus` anywhere means the author knows."""
+    text = HEREDOC.sub(" ", command)
+    if PIPE_AWARE.search(text):
+        return None
+    for match in PIPE_TO_FILTER.finditer(text):
+        if NEXT_READS_STATUS.match(text, match.end()):
+            return match.group(1)
+    return None
+
+
+def stdin_script(command: str) -> str | None:
+    """`python3 -` or `node -` outside quotes and heredoc bodies, or None."""
+    match = STDIN_SCRIPT.search(bare_text(command))
+    return match.group(1) if match else None
+
+
+def bare_text(command: str) -> str:
+    bare = HEREDOC.sub(" ", command)
+    bare = QUOTED.sub(" ", bare)
+    return COMMENT.sub(" ", bare)
+
+
+def main() -> int:
+    try:
+        if not os.environ.get("SHELL", "").endswith("zsh"):
+            return 0  # the slips below are zsh's own; another shell must not be blocked for them
+        payload = json.load(sys.stdin)
+        if not isinstance(payload, dict):
+            return 0
+        tool_input = payload.get("tool_input")
+        command = tool_input.get("command") if isinstance(tool_input, dict) else None
+        stdin_word = stdin_script(command) if isinstance(command, str) else None
+        piped = piped_status(with_scripts(command)) if isinstance(command, str) else None
+    except Exception as error:  # a broken guard must never block a working command
+        print(f"zsh-eq-guard: {type(error).__name__}: {error}", file=sys.stderr)
+        return 0
+    if stdin_word:
+        return deny(f"`{stdin_word}` đọc script từ stdin: không có stdin thì treo tới hết giờ (120 s). "
+                    "Write script ra `/tmp/<tên>.py` (hoặc `.mjs`) rồi chạy `python3 /tmp/<tên>.py`.")
+    if piped:
+        return deny(f"`$?` ngay sau `… | {piped}` là exit code của `{piped}`, không phải của lệnh đầu (luôn 0 khi lệnh "
+                    "đầu fail). Ghi log rồi đọc: `cmd > /tmp/x.log 2>&1; echo $?` (rồi `tail /tmp/x.log`), hoặc "
+                    "`cmd 2>&1 | tail -3; echo $pipestatus[1]`, hoặc `setopt pipefail` trước.")
+    return 0
+
+
+def deny(reason: str) -> int:
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}},
+        ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

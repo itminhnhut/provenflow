@@ -1,0 +1,9 @@
+{
+  "name": "provenflow",
+  "version": "0.1.0",
+  "description": "Plan, get approval, test, then report with evidence. Plus guards for commits, lost work, zsh slips and huge reads.",
+  "author": { "name": "provenflow" },
+  "homepage": "https://github.com/itminhnhut/provenflow",
+  "repository": "https://github.com/itminhnhut/provenflow",
+  "license": "MIT"
+}

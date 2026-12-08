@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""
+SessionStart: tell the user which files provenflow needs are missing in this project, and that `/provenflow:setup`
+creates them. Prints nothing when nothing is missing or the folder is not a git repository (no project to set up).
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+NEEDED = (".claude/provenflow.json", "docs/plans/", "docs/wiki/features/", "docs/wiki/research/")
+
+
+def project_root() -> str | None:
+    try:
+        cwd = json.load(sys.stdin).get("cwd")
+    except (ValueError, AttributeError):
+        cwd = None
+    folder = cwd if isinstance(cwd, str) and os.path.isdir(cwd) else os.getcwd()
+    try:
+        done = subprocess.run(["git", "-C", folder, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
+                              timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def main() -> int:
+    root = project_root()
+    if root is None:
+        return 0
+    missing = [path for path in NEEDED if not os.path.exists(os.path.join(root, path))]
+    lines = []
+    if missing:
+        lines.append("provenflow: project này còn thiếu " + ", ".join(missing)
+                     + ". Gõ /provenflow:setup để tạo (chỉ tạo cái còn thiếu, không ghi đè).")
+    if os.path.exists(os.path.join(root, ".graphifyignore")) and shutil.which("graphify") is None:
+        lines.append("provenflow: project dùng graphify nhưng máy này chưa cài. Cài: uv tool install 'graphifyy[mcp]'"
+                     " (hoặc pipx), rồi chạy graphify update .")
+    if not lines:
+        return 0
+    context = ("provenflow setup is incomplete in this project: " + " ".join(lines)
+               + " In your first reply, tell the user this and point to /provenflow:setup or the install line;"
+               " do not create these files by hand.")
+    print(json.dumps({"systemMessage": "\n".join(lines),
+                      "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}},
+                     ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

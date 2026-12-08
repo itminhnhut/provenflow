@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""
+MessageDisplay, PostToolBatch, Stop: keep secrets out of the chat. Any crash changes nothing.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _secrets import find, redact  # noqa: E402
+
+FILTER = "`<lệnh> | " + os.path.join(os.path.dirname(os.path.abspath(__file__)), "_secrets.py") + "`"
+
+
+def tool_text(call: dict) -> str:
+    response = call.get("tool_response")
+    return response if isinstance(response, str) else json.dumps(response, ensure_ascii=False)
+
+
+def answer(payload: dict, root: str) -> dict | None:
+    event = payload.get("hook_event_name")
+    session = payload.get("session_id")
+    allowed = (session,) if isinstance(session, str) else ()
+
+    if event == "MessageDisplay":
+        delta = payload.get("delta")
+        if not isinstance(delta, str) or not delta:
+            return None
+        shown = redact(delta, root, allowed)
+        return None if shown == delta else {
+            "hookSpecificOutput": {"hookEventName": "MessageDisplay", "displayContent": shown}}
+
+    if event == "PostToolBatch":
+        calls = [call for call in payload.get("tool_calls") or [] if isinstance(call, dict)]
+        labels = []
+        for call in calls:
+            labels.extend(label for label in find(tool_text(call), root, allowed) if label not in labels)
+        return None if not labels else {"hookSpecificOutput": {"hookEventName": "PostToolBatch", "additionalContext": (
+            f"Output vừa rồi có: {', '.join(labels)}. Không chép phần đó ra chat; "
+            f"cần trích thì lọc qua {FILTER}.")}}
+
+    if event == "Stop" and not payload.get("stop_hook_active"):
+        message = payload.get("last_assistant_message")
+        labels = find(message, root, allowed) if isinstance(message, str) else []
+        return None if not labels else {"decision": "block", "reason": (
+            f"Tin nhắn vừa gửi có {', '.join(labels)} (màn hình đã che, transcript thì không). "
+            "Báo người dùng một dòng "
+            f"và từ giờ lọc output qua {FILTER}.")}
+    return None
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        if not isinstance(payload, dict):
+            return 0
+        root = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
+        result = answer(payload, root)
+        if result:
+            print(json.dumps(result, ensure_ascii=False))
+    except Exception as error:  # a broken filter leaves the message as it was
+        print(f"leak-guard: {type(error).__name__}: {error}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

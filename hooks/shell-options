@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""
+SessionStart: turn off the two zsh options that fail a command written for any other shell.
+
+`equals` fails an unquoted `==…` word and `nomatch` fails a glob that matches nothing. The lines appended to `$CLAUDE_ENV_FILE` run before the Bash tool's commands,
+in the session and in subagents (measured 2026-12-05 with Claude Code 2.1.337, a throwaway project and `claude -p`).
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+
+
+def main() -> int:
+    env_file = os.environ.get("CLAUDE_ENV_FILE")
+    if env_file and os.environ.get("SHELL", "").endswith("zsh"):
+        try:
+            with open(env_file, "a", encoding="utf-8") as handle:
+                handle.write("setopt noequals nonomatch\n")
+        except OSError as error:  # a session never fails to start over a shell option
+            print(f"shell-options: {error}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

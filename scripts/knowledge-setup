@@ -1,0 +1,111 @@
+#!/usr/bin/env python3
+"""
+Lay out a project's shared knowledge for provenflow: plans and wiki pages as Markdown in the repo, so git shares them.
+
+    knowledge-setup <project> [--plans shared|local] [--graphify] [--obsidian] [--dry-run]
+
+--plans local  keeps docs/plans/ out of git for this clone only (.git/info/exclude), not for the team
+--graphify     .graphifyignore that keeps docs out of the code graph, and graphify-out/ in .gitignore
+--obsidian     docs/ is the vault; each person's open tabs (workspace*.json) stay out of git
+
+Never overwrites a file and never adds a line twice, so it is safe to run again. Prints one line per action.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+
+TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "templates")
+
+INDEXES = {
+    "docs/plans/README.md": (
+        "# Plans\n\nOne file per change: `YYYY-MM-DD-<kebab-name>.md`, written before the code and approved with "
+        "`duyệt`.\nA later change to the same code starts by reading the plans that list its files.\n"
+    ),
+    "docs/wiki/features/README.md": (
+        "# Features\n\nOne page per feature: how it works now. Updated when a change to it is finished.\n"
+    ),
+    "docs/wiki/research/README.md": (
+        "# Research\n\nOne page per library, tool or spec, with quotes from primary sources and the version read.\n"
+        "Read the page before researching again; update it rather than writing a second one.\n"
+    ),
+}
+
+
+def git(root: str, *args: str) -> str | None:
+    done = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+class Setup:
+    def __init__(self, root: str, dry_run: bool) -> None:
+        self.root = root
+        self.dry_run = dry_run
+
+    def say(self, action: str, path: str) -> None:
+        print(f"{'would ' + action if self.dry_run else action}: {path}")
+
+    def file(self, path: str, content: str) -> None:
+        target = os.path.join(self.root, path)
+        if os.path.exists(target):
+            return self.say("exists", path)
+        if not self.dry_run:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "w", encoding="utf-8") as handle:
+                handle.write(content)
+        self.say("created", path)
+
+    def line(self, path: str, line: str) -> None:
+        target = path if os.path.isabs(path) else os.path.join(self.root, path)
+        shown = os.path.relpath(target, self.root)
+        try:
+            with open(target, encoding="utf-8") as handle:
+                old = handle.read()
+        except OSError:
+            old = ""
+        if line in old.splitlines():
+            return self.say("exists", f"{shown} ({line})")
+        if not self.dry_run:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "a", encoding="utf-8") as handle:
+                handle.write(("\n" if old and not old.endswith("\n") else "") + line + "\n")
+        self.say("added", f"{shown} ({line})")
+
+
+def template(name: str) -> str:
+    with open(os.path.join(TEMPLATES, name), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Lay out provenflow's shared knowledge folders.")
+    parser.add_argument("project")
+    parser.add_argument("--plans", choices=("shared", "local"), default="shared")
+    parser.add_argument("--graphify", action="store_true")
+    parser.add_argument("--obsidian", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    root = git(args.project, "rev-parse", "--show-toplevel")
+    if root is None:
+        print(f"not a git repository: {args.project}. The knowledge is shared through git; run `git init` first.")
+        return 2
+    setup = Setup(root, args.dry_run)
+    for path, content in INDEXES.items():
+        setup.file(path, content)
+    if args.plans == "local":
+        exclude = git(root, "rev-parse", "--git-path", "info/exclude") or ".git/info/exclude"
+        setup.line(exclude, "docs/plans/")
+    if args.graphify:
+        setup.file(".graphifyignore", template("graphifyignore"))
+        setup.line(".gitignore", "graphify-out/")
+    if args.obsidian:
+        setup.line(".gitignore", "docs/.obsidian/workspace*.json")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

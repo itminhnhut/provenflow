@@ -1,0 +1,12 @@
+{
+  "name": "provenflow",
+  "description": "Marketplace for the provenflow plugin.",
+  "owner": { "name": "provenflow" },
+  "plugins": [
+    {
+      "name": "provenflow",
+      "source": "./",
+      "description": "Plan, get approval, test, then report with evidence. Plus guards for commits, lost work, zsh slips and huge reads."
+    }
+  ]
+}

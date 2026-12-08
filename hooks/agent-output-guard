@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""
+PreToolUse(Bash|Read): refuse reading an Agent's output file (its transcript). Any crash passes.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+
+AGENT_OUTPUT = re.compile(r"/tasks/a[0-9a-f]{16}\.output\b")
+
+REASON = ("Đây là transcript của một Agent (`/tasks/a<16 hex>.output`): không đọc. "
+          "Chờ thông báo agent xong — kết quả đến trong thông báo đó; tiến độ khi nó còn chạy lấy từ file nó để lại "
+          "trên đĩa, ghi `ước lượng`. File của lệnh Bash nền (`b…`) thì đọc được.")
+
+
+def target(payload: dict) -> str | None:
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return None
+    for key in ("command", "file_path"):
+        value = tool_input.get(key)
+        if isinstance(value, str):
+            return value
+    return None
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        text = target(payload) if isinstance(payload, dict) else None
+        found = bool(text and AGENT_OUTPUT.search(text))
+    except Exception as error:  # a broken guard must never block a working command
+        print(f"agent-output-guard: {type(error).__name__}: {error}", file=sys.stderr)
+        return 0
+    if found:
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": REASON}},
+            ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
