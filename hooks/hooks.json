@@ -5,9 +5,13 @@
         "hooks": [
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/shell-options" },
           { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/session-rule" },
-          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/setup-check" }
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/setup-check" },
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/compact-restore" }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/goal-reminder" }] }
     ],
     "PreToolUse": [
       {
@@ -23,6 +27,10 @@
       {
         "matcher": "Edit|Write|NotebookEdit",
         "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/approval-guard" }]
+      },
+      {
+        "matcher": "Edit|Write|Bash",
+        "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/test-assert-guard" }]
       },
       {
         "matcher": "Read",

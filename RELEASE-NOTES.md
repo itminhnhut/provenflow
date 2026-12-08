@@ -2,6 +2,24 @@
 
 After an update, run `/reload-plugins`. How to update: [docs/install.md](docs/install.md#update).
 
+## 0.2.0 (2026-12-08)
+
+- `test-assert-guard`: an edit that removes an assertion from a committed test, or adds a skip, is blocked unless
+  approval is open and the plan lists that test under `## Old behaviour changed`. Editing an existing test from
+  the shell (`sed -i`, `>`, `tee`) is blocked: use Edit.
+- `compact-restore`: after a compaction, Claude is told again the open plan, its unticked steps and whether
+  approval is open.
+- `goal-reminder`: every prompt carries "a request is a goal; check the outcome".
+- `/provenflow:retro`: reads the session's blocked hooks, failed commands and compactions, and proposes setup
+  changes.
+- Language: guards answer in English by default; `"language": "vi"` in `.claude/provenflow.json` switches to
+  Vietnamese. `approve` approves like `duyệt`; `report-guard` takes **Checked**/**Not checked** or
+  **Đã kiểm**/**Chưa kiểm**. The mask on screen is `[hidden]` (`[đã che]` in Vietnamese).
+- Plan template: steps are `- [ ]` boxes, ticked when their test is green; new section
+  `## Old behaviour changed`.
+
+Changed: guard messages were Vietnamese in 0.1.0 and are English now unless you set `"language": "vi"`.
+
 ## 0.1.0 (2026-12-08)
 
 First release.

@@ -11,6 +11,7 @@ import os
 import re
 import sys
 
+from _project import project_root, say
 from _script_body import with_scripts
 
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2(?=[\n;)]|$)", re.DOTALL)
@@ -68,12 +69,20 @@ def main() -> int:
         print(f"zsh-eq-guard: {type(error).__name__}: {error}", file=sys.stderr)
         return 0
     if stdin_word:
-        return deny(f"`{stdin_word}` đọc script từ stdin: không có stdin thì treo tới hết giờ (120 s). "
-                    "Write script ra `/tmp/<tên>.py` (hoặc `.mjs`) rồi chạy `python3 /tmp/<tên>.py`.")
+        return deny(say(project_root(payload),
+                        f"`{stdin_word}` reads the script from stdin: with no stdin it hangs until the timeout "
+                        "(120 s). Write the script to `/tmp/<name>.py` (or `.mjs`) and run `python3 /tmp/<name>.py`.",
+                        f"`{stdin_word}` đọc script từ stdin: không có stdin thì treo tới hết giờ (120 s). "
+                    "Write script ra `/tmp/<tên>.py` (hoặc `.mjs`) rồi chạy `python3 /tmp/<tên>.py`."))
     if piped:
-        return deny(f"`$?` ngay sau `… | {piped}` là exit code của `{piped}`, không phải của lệnh đầu (luôn 0 khi lệnh "
+        return deny(say(project_root(payload),
+                        f"`$?` right after `… | {piped}` is the exit code of `{piped}`, not of the first command "
+                        "(always 0 when the first one fails). Write a log and read it: `cmd > /tmp/x.log 2>&1; echo "
+                        "$?` (then `tail /tmp/x.log`), or `cmd 2>&1 | tail -3; echo $pipestatus[1]`, or `setopt "
+                        "pipefail` first.",
+                        f"`$?` ngay sau `… | {piped}` là exit code của `{piped}`, không phải của lệnh đầu (luôn 0 khi lệnh "
                     "đầu fail). Ghi log rồi đọc: `cmd > /tmp/x.log 2>&1; echo $?` (rồi `tail /tmp/x.log`), hoặc "
-                    "`cmd 2>&1 | tail -3; echo $pipestatus[1]`, hoặc `setopt pipefail` trước.")
+                    "`cmd 2>&1 | tail -3; echo $pipestatus[1]`, hoặc `setopt pipefail` trước."))
     return 0
 
 

@@ -7,14 +7,17 @@ description: Set provenflow up in this project — find where its source lives a
 Reply in the user's language, in plain words.
 
 1. List the tracked folders (`git ls-files`) and read the README and package scripts.
-2. Decide which folders hold source (the code that must wait for `duyệt`). Tests, docs and config are not source.
-3. Write `.claude/provenflow.json` (skip if it exists and is right), with globs relative to the project root:
+2. Decide which folders hold source (the code that must wait for `approve`). Tests, docs and config are not source.
+3. Ask which language the guards and reports should use: English (default) or Vietnamese. Then write
+   `.claude/provenflow.json` (skip if it exists and is right), with globs relative to the project root:
 
    ```json
-   { "source": ["server/*", "web/src/*"] }
+   { "source": ["server/*", "web/src/*"], "language": "en" }
    ```
 
-   Without this file the guard treats any `src/`, `lib/` or `app/` folder as source.
+   Without this file the guard treats any `src/`, `lib/` or `app/` folder as source, and speaks English.
+   `"language": "vi"` switches guard messages and report headings to Vietnamese. The approval word works in both:
+   `approve` or `duyệt`.
 4. **Knowledge.** Plans go to `docs/plans/`, lasting pages to `docs/wiki/features/` and `docs/wiki/research/`, so
    every teammate's Claude reads what the others learned. Ask once, in one message:
    - plans shared with the team through git (default), or kept on this machine only;

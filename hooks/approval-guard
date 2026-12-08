@@ -14,13 +14,17 @@ import re
 import shlex
 import sys
 
-from _project import approved, is_source, user_messages
+from _project import approved, is_source, say, user_messages
 from _script_body import with_scripts
 from _shell_vars import expand
 
 HEREDOC_BODY = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", re.S)
-REASON = ("Chưa được sửa mã nguồn: người dùng chưa gửi `duyệt` (một tin chỉ có đúng chữ đó). Viết kế hoạch hoặc "
-          "test trước, tóm tắt cho người dùng rồi xin `duyệt`. Không tìm cách ghi file bằng đường khác.")
+REASON = ("Source files may not change yet: the user has not sent `approve` (or `duyệt`) alone in a message. "
+          "Write the plan or the tests first, sum them up for the user, then ask for `approve`. Do not look for "
+          "another way to write the file.",
+          "Chưa được sửa mã nguồn: người dùng chưa gửi `duyệt` (hoặc `approve`), một tin chỉ có đúng chữ đó. Viết "
+          "kế hoạch hoặc test trước, tóm tắt cho người dùng rồi xin `duyệt`. Không tìm cách ghi file bằng đường "
+          "khác.")
 SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")"}
 
 
@@ -69,7 +73,7 @@ def main() -> int:
         print(f"approval-guard: {type(error).__name__}: {error}", file=sys.stderr)
         return 0
     print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": REASON}},
+        "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": say(root, *REASON)}},
         ensure_ascii=False))
     return 0
 

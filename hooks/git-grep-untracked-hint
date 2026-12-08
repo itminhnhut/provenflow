@@ -39,9 +39,8 @@ def main() -> int:
         return 0
     if count == 0:
         return 0
-    context = (f"`git grep` không tìm trong {count} file chưa track của repo (`git -C {root} ls-files -o "
-               "--exclude-standard`). Cần một danh sách đủ (importer, bản giả) thì chạy lại với `--untracked` ."
-               "")
+    context = (f"`git grep` skipped {count} file{'' if count == 1 else 's'} the repo does not track (`git -C {root} ls-files -o "
+               "--exclude-standard`). For a complete list (importers, mocks), run it again with `--untracked`.")
     print(json.dumps({"hookSpecificOutput": {"hookEventName": payload.get("hook_event_name"),
                                              "additionalContext": context}}, ensure_ascii=False))
     return 0

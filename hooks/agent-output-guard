@@ -9,9 +9,14 @@ import json
 import re
 import sys
 
+from _project import project_root, say
+
 AGENT_OUTPUT = re.compile(r"/tasks/a[0-9a-f]{16}\.output\b")
 
-REASON = ("Đây là transcript của một Agent (`/tasks/a<16 hex>.output`): không đọc. "
+REASON = ("This is an Agent's transcript (`/tasks/a<16 hex>.output`): do not read it. Wait for the notice that "
+          "the agent finished; its result comes in that notice. While it runs, take progress from the files it "
+          "leaves on disk and mark it `estimate`. A background Bash output file (`b…`) may be read.",
+          "Đây là transcript của một Agent (`/tasks/a<16 hex>.output`): không đọc. "
           "Chờ thông báo agent xong — kết quả đến trong thông báo đó; tiến độ khi nó còn chạy lấy từ file nó để lại "
           "trên đĩa, ghi `ước lượng`. File của lệnh Bash nền (`b…`) thì đọc được.")
 
@@ -37,7 +42,7 @@ def main() -> int:
         return 0
     if found:
         print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": REASON}},
+            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": say(project_root(payload), *REASON)}},
             ensure_ascii=False))
     return 0
 

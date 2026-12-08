@@ -1,6 +1,7 @@
 # Install, update, remove
 
-Needs Claude Code, `git` and `python3`. Guards answer in Vietnamese.
+Needs Claude Code, `git` and `python3`. Guards answer in English, or in Vietnamese with `"language": "vi"` in
+`.claude/provenflow.json`.
 
 ## For yourself
 
@@ -58,7 +59,7 @@ stay; they are your files.
 
 Open a session in a git project that is not set up yet: a message lists the missing files and says to run
 `/provenflow:setup`. After setup, the message is gone. `/provenflow:setup` should be listed when you type
-`/provenflow`. Edit a file under `src/` without sending `duyệt` ("approve") first: `approval-guard` blocks it.
+`/provenflow`. Edit a file under `src/` without sending `approve` first: `approval-guard` blocks it.
 
 Sources (read 2026-12-08): code.claude.com/docs/en/discover-plugins ("Add a marketplace and install in one command",
 "Choose an install scope", auto-update).

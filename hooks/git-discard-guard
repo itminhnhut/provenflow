@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 
+from _project import project_root, say
 from _script_body import with_scripts
 from _shell_vars import expand
 
@@ -21,7 +22,12 @@ SPLIT = re.compile(r"&&|\|\||[;|&\n]")
 REDIRECT = re.compile(r"^\d*[<>]")
 ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
 GLOBAL_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
-REASON = ("Lệnh git này xoá sửa đổi chưa commit trong cây; cây chính có nhiều session dùng chung, nên có thể mất việc "
+REASON = ("This git command throws away uncommitted changes in the tree; other sessions may share this tree, "
+          "so their work could be lost. Do not run it again. To drop your own edits: `git diff -- <file> > "
+          "/tmp/<name>.patch` to keep the old version, then Edit each place back (the HEAD version: `git show "
+          "HEAD:<file>`). To unstage and keep the edits: `git restore --staged <file>`. In a separate worktree, "
+          "restore file by file: `git checkout -- <file> <file>`.",
+          "Lệnh git này xoá sửa đổi chưa commit trong cây; cây chính có nhiều session dùng chung, nên có thể mất việc "
           "của session khác. Không chạy lại. Muốn bỏ sửa của chính mình: `git diff -- <file> > /tmp/<tên>.patch` để "
           "giữ bản cũ, rồi Edit trả từng chỗ (bản ở HEAD: `git show HEAD:<file>`). Bỏ stage mà giữ sửa: "
           "`git restore --staged <file>`. Trong worktree phụ, trả từng file: `git checkout -- <file> <file>`.")
@@ -136,7 +142,7 @@ def main() -> int:
         return 0
     if found:
         print(json.dumps({"hookSpecificOutput": {
-            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": found}},
+            "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": say(project_root(payload), *found)}},
             ensure_ascii=False))
     return 0
 

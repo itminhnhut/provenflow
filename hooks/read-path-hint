@@ -10,6 +10,8 @@ import os
 import subprocess
 import sys
 
+from _project import say
+
 REPO = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 MAX_LINES = 10
 
@@ -27,10 +29,14 @@ def reason_for(tool_input: object) -> str | None:
     listing = subprocess.run(["git", "-C", REPO, "ls-files", f"*{name}*"], capture_output=True, text=True,
                              timeout=3).stdout.split("\n")
     found = [line for line in listing if line][:MAX_LINES]
-    head = f"`{path}` không tồn tại."
+    head = say(REPO, f"`{path}` does not exist.", f"`{path}` không tồn tại.")
     if not found:
-        return f"{head} Không có file tracked nào tên `{name}` (`git ls-files '*{name}*'`). Kiểm tên bằng `git ls-files`."
-    return f"{head} File tracked cùng tên (`git ls-files '*{name}*'`, tối đa {MAX_LINES}):\n" + "\n".join(
+        return head + say(REPO, f" No tracked file is named `{name}` (`git ls-files '*{name}*'`). Check the name "
+                                "with `git ls-files`.",
+                          f" Không có file tracked nào tên `{name}` (`git ls-files '*{name}*'`). Kiểm tên bằng "
+                          "`git ls-files`.")
+    return head + say(REPO, f" Tracked files with that name (`git ls-files '*{name}*'`, at most {MAX_LINES}):\n",
+                      f" File tracked cùng tên (`git ls-files '*{name}*'`, tối đa {MAX_LINES}):\n") + "\n".join(
         os.path.join(REPO, line) for line in found)
 
 

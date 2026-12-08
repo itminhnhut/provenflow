@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import sys
 
+from _project import say
+
 NEEDED = (".claude/provenflow.json", "docs/plans/", "docs/wiki/features/", "docs/wiki/research/")
 
 
@@ -34,16 +36,20 @@ def main() -> int:
     if root is None:
         return 0
     missing = [path for path in NEEDED if not os.path.exists(os.path.join(root, path))]
-    lines = []
+    english, lines = [], []
     if missing:
-        lines.append("provenflow: project này còn thiếu " + ", ".join(missing)
-                     + ". Gõ /provenflow:setup để tạo (chỉ tạo cái còn thiếu, không ghi đè).")
+        english.append(f"provenflow: this project is missing {', '.join(missing)}. Type /provenflow:setup to "
+                       "create them (it only creates what is missing and never overwrites).")
+        lines.append(say(root, english[-1], "provenflow: project này còn thiếu " + ", ".join(missing)
+                         + ". Gõ /provenflow:setup để tạo (chỉ tạo cái còn thiếu, không ghi đè)."))
     if os.path.exists(os.path.join(root, ".graphifyignore")) and shutil.which("graphify") is None:
-        lines.append("provenflow: project dùng graphify nhưng máy này chưa cài. Cài: uv tool install 'graphifyy[mcp]'"
-                     " (hoặc pipx), rồi chạy graphify update .")
+        english.append("provenflow: this project uses graphify but this machine does not have it. Install: uv tool "
+                       "install 'graphifyy[mcp]' (or pipx), then run graphify update .")
+        lines.append(say(root, english[-1], "provenflow: project dùng graphify nhưng máy này chưa cài. Cài: uv tool "
+                         "install 'graphifyy[mcp]' (hoặc pipx), rồi chạy graphify update ."))
     if not lines:
         return 0
-    context = ("provenflow setup is incomplete in this project: " + " ".join(lines)
+    context = ("provenflow setup is incomplete in this project: " + " ".join(english)
                + " In your first reply, tell the user this and point to /provenflow:setup or the install line;"
                " do not create these files by hand.")
     print(json.dumps({"systemMessage": "\n".join(lines),

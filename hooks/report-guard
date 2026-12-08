@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Stop: a message whose last line asks for `commit` must carry `**Đã kiểm**` and `**Chưa kiểm**`.
+Stop: a message whose last line asks for `commit` must carry `**Checked**` and `**Not checked**` (or
+`**Đã kiểm**` and `**Chưa kiểm**`).
 
 Skipped when `stop_hook_active`, so it sends the message back once and never loops. Any crash passes.
 """
@@ -12,15 +13,17 @@ import re
 import sys
 import unicodedata
 
+from _project import project_root, say
+
 ASKS_COMMIT = re.compile(r"(gõ|trả lời|reply|type)\b[^\n]*\bcommit\b", re.I)
-REQUIRED = ("**Đã kiểm**", "**Chưa kiểm**")
+REQUIRED = (("**Checked**", "**Đã kiểm**"), ("**Not checked**", "**Chưa kiểm**"))
 
 
 def missing(message: str) -> list:
     text = unicodedata.normalize("NFC", message).strip()
     if not text or not ASKS_COMMIT.search(text.splitlines()[-1]):
         return []
-    return [part for part in REQUIRED if part not in text]
+    return [pair for pair in REQUIRED if not any(heading in text for heading in pair)]
 
 
 def main() -> int:
@@ -33,9 +36,14 @@ def main() -> int:
         print(f"report-guard: {type(error).__name__}: {error}", file=sys.stderr)
         return 0
     if absent:
-        print(json.dumps({"decision": "block", "reason": (
-            f"Xin `commit` mà báo cáo thiếu {', '.join(absent)}. Gửi lại báo cáo có đủ: mỗi lệnh đã chạy và kết quả "
-            "thật, và những gì chưa kiểm (hoặc `không có` kèm lý do).")}, ensure_ascii=False))
+        root = project_root(payload)
+        print(json.dumps({"decision": "block", "reason": say(
+            root,
+            f"The message asks for `commit` but the report lacks {', '.join(e for e, _ in absent)}. Send it "
+            "again with both: each command run and its real result, and what was not checked (or `none` with "
+            "the reason).",
+            f"Xin `commit` mà báo cáo thiếu {', '.join(v for _, v in absent)}. Gửi lại báo cáo có đủ: mỗi lệnh "
+            "đã chạy và kết quả thật, và những gì chưa kiểm (hoặc `không có` kèm lý do).")}, ensure_ascii=False))
     return 0
 
 

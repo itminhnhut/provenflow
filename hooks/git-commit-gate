@@ -11,6 +11,8 @@ import os
 import re
 import sys
 
+from _project import project_root, say
+
 HEREDOC_BODY = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", re.S)
 QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 SPLIT = re.compile(r"&&|\|\||[;|&\n]")
@@ -22,7 +24,10 @@ INTERPRETERS = {"python", "python3", "node"}
 # `git commit` (a test case, a docstring) is not a command: the first version matched those and refused its own test.
 ARGV_GIT = re.compile(r"""["']git["']\s*,\s*(?:["']-C["']\s*,\s*[^,\]]+,\s*)?["'](?:commit|add)["']""")
 SAID_COMMIT = re.compile(r"^\s*`?commit\b", re.I | re.M)
-REASON = ("`git commit`/`git add` chỉ chạy khi tin nhắn mới nhất của người dùng có dòng bắt đầu bằng `commit`, "
+REASON = ("`git commit`/`git add` run only when the user's latest message has a line starting with `commit`, "
+          "also when the command sits in a script. Not there: finish the report and ask the user to type "
+          "`commit`; do not retry this command or put it in a script.",
+          "`git commit`/`git add` chỉ chạy khi tin nhắn mới nhất của người dùng có dòng bắt đầu bằng `commit`, "
           "kể cả khi nằm trong file script. Chưa có: báo cáo xong rồi xin "
           "người dùng gõ `commit`; không thử lại lệnh này, không đưa nó vào script.")
 
@@ -105,7 +110,7 @@ def main() -> int:
         print(f"git-commit-gate: {type(error).__name__}: {error}", file=sys.stderr)
         return 0
     print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": REASON}},
+        "hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": say(project_root(payload), *REASON)}},
         ensure_ascii=False))
     return 0
 

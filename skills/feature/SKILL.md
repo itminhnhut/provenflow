@@ -1,12 +1,12 @@
 ---
-description: Plan and build a new feature or a change of behaviour — read the related code, write a short plan, get the user's `duyệt`, build it test first. Use when the user asks for something new or different (not a bug fix).
+description: Plan and build a new feature or a change of behaviour — read the related code, write a short plan, get the user's `approve`, build it test first. Use when the user asks for something new or different (not a bug fix).
 argument-hint: "[what to build]"
 ---
 
 # Feature: $ARGUMENTS
 
 Reply in the user's language, in plain words. A request is a goal: done means the result was observed.
-Source files do not change before the user sends `duyệt`. Tests and the plan may be written before that.
+Source files do not change before the user sends `approve` (or `duyệt`, the same word in Vietnamese). Tests and the plan may be written before that.
 
 1. **Request.** Restate it and its scope in one sentence. Fill gaps from the code and docs first. Ask only what they
    cannot answer, once, in one batch.
@@ -20,11 +20,13 @@ Source files do not change before the user sends `duyệt`. Tests and the plan m
    `docs/wiki/research/<topic>.md` page for that version is reused, not redone; new findings update it (template:
    `${CLAUDE_PLUGIN_ROOT}/templates/wiki-research.md`). Note URL and version.
 5. **Plan.** Write `docs/plans/YYYY-MM-DD-<name>.md` (template: `${CLAUDE_PLUGIN_ROOT}/templates/plan.md`): the
-   request and scope, the defaults you assumed, the files to change, the steps, the test for each behaviour, and
-   what will not be checked. Library questions go to the `researcher` agent. A plan that touches more than a few
+   request and scope, the defaults you assumed, the files to change, the steps as `- [ ]` boxes, the test for each
+   behaviour, the existing tests whose assertions change (`## Old behaviour changed`, or `none`), and what will not
+   be checked. Library questions go to the `researcher` agent. A plan that touches more than a few
    files gets one pass by the `reviewer` agent.
-6. **Approval.** Show the plan in a few lines, name its path, end with: gõ `duyệt`. Stop. Only that word approves:
-   not "ok", not silence. A plan that changes later needs `duyệt` again.
+6. **Approval.** Show the plan in a few lines, name its path, end with: type `approve` (Vietnamese projects: gõ
+   `duyệt`). Stop. Only that word approves: not "ok", not silence. A plan that changes later needs it again.
 7. **Build.** For each behaviour: write the test, run it and see it fail for the expected reason, change the code,
-   see it pass. Fix the cause; never add a guard, retry or test tweak that only hides a symptom.
+   see it pass, then tick the step in the plan. Fix the cause; never add a guard, retry or test tweak that only
+   hides a symptom. An old test that disagrees with the change is evidence against the change, not a test to edit.
 8. **Finish** with the `done-check` skill. Commit only when the user's message starts a line with `commit`.

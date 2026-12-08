@@ -30,6 +30,7 @@ folders, and lays out the team's shared knowledge: plans and wiki pages in `docs
 | `/provenflow:bug <symptom>` | something broken |
 | `/provenflow:done-check` | before calling work done |
 | `/provenflow:receiving-review` | review findings arrived |
+| `/provenflow:retro` | what went wrong in this session, and what setup change would prevent it |
 
 Agents: `tracer`, `reviewer`, `runner`, `researcher`.
 
@@ -37,8 +38,9 @@ Agents: `tracer`, `reviewer`, `runner`, `researcher`.
 
 | Guard | What it does | How to get past |
 |---|---|---|
-| `approval-guard` | blocks source edits | send `duyệt`, alone in a message; a `commit` closes it |
-| `report-guard` | sends back a `commit` request without **Đã kiểm** and **Chưa kiểm** | add them |
+| `approval-guard` | blocks source edits | send `approve` (or `duyệt`), alone in a message; a `commit` closes it |
+| `test-assert-guard` | blocks an edit that removes an assertion from a committed test, or skips a test | list the test under `## Old behaviour changed` in the approved plan |
+| `report-guard` | sends back a `commit` request without **Checked** and **Not checked** | add them |
 | `git-commit-gate` | blocks `git add`, `git commit` | send a message with a line starting `commit` |
 | `git-discard-guard` | blocks git commands that drop uncommitted work | follow the message |
 | `shell-options` | turns off zsh `equals` and `nomatch` at session start, so `==` words and unmatched globs run (only when `$SHELL` is zsh) | nothing to do |
@@ -49,8 +51,9 @@ Agents: `tracer`, `reviewer`, `runner`, `researcher`.
 | `git-grep-untracked-hint` | says when untracked files were not searched | add `--untracked` |
 | `leak-guard` | masks secrets on screen and warns | do not copy them |
 
-Guards answer in Vietnamese. They need `python3`. The words: `duyệt` = "approve"; **Đã kiểm** = "checked";
-**Chưa kiểm** = "not checked".
+Guards need `python3`. They answer in English; `"language": "vi"` in `.claude/provenflow.json` switches them to
+Vietnamese (`/provenflow:setup` asks). Both words work in both languages: `approve` = `duyệt`, **Checked** =
+**Đã kiểm**, **Not checked** = **Chưa kiểm**.
 
 ## Always on
 
@@ -62,6 +65,13 @@ changed before saying it works; with no shell, start no agent for that and say w
 to run `/provenflow:setup`; when the project uses graphify and this machine has none, it gives the install line.
 Nothing missing: it says nothing.
 
+`goal-reminder` puts one line beside every prompt: a request is a goal; finish it and check that the outcome really
+happens.
+
+`compact-restore` runs after a compaction (the conversation replaced by a summary). It tells Claude again which plan
+in `docs/plans/` is in flight, its steps not ticked yet, and whether approval is open, read from the plan file
+and your own messages, not from the summary.
+
 ## Limits
 
 - `approval-guard` sees Edit, Write and plain shell writes (redirect, `tee`, `sed -i`, `rm`, `mv`, `cp`). A program
@@ -71,7 +81,7 @@ Nothing missing: it says nothing.
 ## Tests
 
 ```
-for f in hooks/*.test.py scripts/*.test.py; do python3 -B "$f"; done
+for f in hooks/*.test.py scripts/*.test.py skills/*/*.test.py; do python3 -B "$f"; done
 ```
 
 ## License

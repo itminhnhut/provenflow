@@ -1,5 +1,5 @@
 ---
-description: Fix a bug the careful way — reproduce it with a failing test, trace it to the cause line, get the user's `duyệt`, fix the cause, prove the test passes. Use when something is broken, wrong or regressed.
+description: Fix a bug the careful way — reproduce it with a failing test, trace it to the cause line, get the user's `approve`, fix the cause, prove the test passes. Use when something is broken, wrong or regressed.
 argument-hint: "[symptom]"
 ---
 
@@ -16,8 +16,10 @@ Reply in the user's language, in plain words. A cause is a line of code, not a t
 4. **Root cause.** Send the `tracer` agent, then check the lines it cites. Trace from the failing test to one
    `file:line`. State why that line causes the failure, and one
    check that would prove you wrong. Not found → say so; do not guess.
-5. **Approval.** Report in a few lines: the bug, the failing test, the cause `file:line`, the fix. End with: gõ
-   `duyệt`. Stop. Source does not change before that word.
+5. **Approval.** Report in a few lines: the bug, the failing test, the cause `file:line`, the fix. End with: type
+   `approve` (Vietnamese projects: gõ `duyệt`). Stop. Source does not change before that word. A fix that changes
+   what an existing test asserts first writes a plan in `docs/plans/` that lists that test under
+   `## Old behaviour changed` (template: `${CLAUDE_PLUGIN_ROOT}/templates/plan.md`).
 6. **Fix the cause** at that line. Never a guard, retry, flag or test change that hides the symptom. A fix larger
    than approved → propose it and wait.
 7. **Finish** with the `done-check` skill.

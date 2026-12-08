@@ -6,7 +6,7 @@ writes it as Markdown in the project's own repo, so git shares and reviews it li
 
 ```
 docs/
-  plans/            one file per change, written before the code, approved with `duyệt` ("approve")
+  plans/            one file per change, written before the code, approved with `approve` (or `duyệt`)
   wiki/features/    one page per feature: how it works now
   wiki/research/    one page per library, tool or spec: quotes from primary sources, with the version
 ```

@@ -76,7 +76,7 @@ def main():
         out, code = run(root, batch)
         context = (out or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
         failures += check("PostToolBatch: output có host → nhắc, không lặp lại giá trị",
-                          code == 0 and "giá trị trong .env" in context and HOST not in context, repr(context))
+                          code == 0 and ".env value" in context and HOST not in context, repr(context))
 
         blocks = {**batch, "tool_calls": [{"tool_name": "Read", "tool_input": {},
                                            "tool_response": [{"type": "text", "text": "userId=u_8812ab"}]}]}

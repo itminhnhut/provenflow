@@ -9,12 +9,14 @@ import json
 import os
 import sys
 
+from _project import project_root, say
+
 # Read's own default size limit.
 MAX_WHOLE_READ_BYTES = 256 * 1024
 OWN_READERS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".pdf", ".ipynb")
 
 
-def reason_for(tool_input: object) -> str | None:
+def reason_for(tool_input: object, root: str) -> str | None:
     if not isinstance(tool_input, dict):
         return None
     path = tool_input.get("file_path")
@@ -25,7 +27,9 @@ def reason_for(tool_input: object) -> str | None:
     size = os.path.getsize(path)
     if size <= MAX_WHOLE_READ_BYTES:
         return None
-    return (f"`{os.path.basename(path)}` nặng {size // 1024} KB — quá 256 KB thì không đọc cả file"
+    return say(root, f"`{os.path.basename(path)}` is {size // 1024} KB; over 256 KB a file is not read whole. "
+               "Find the line with `grep -n`, then Read with `offset` + `limit` around it.",
+               f"`{os.path.basename(path)}` nặng {size // 1024} KB — quá 256 KB thì không đọc cả file"
             ". Tìm dòng cần bằng `grep -n`, rồi Read với "
             "`offset` + `limit` quanh dòng đó.")
 
@@ -33,7 +37,7 @@ def reason_for(tool_input: object) -> str | None:
 def main() -> int:
     try:
         payload = json.load(sys.stdin)
-        reason = reason_for(payload.get("tool_input")) if isinstance(payload, dict) else None
+        reason = reason_for(payload.get("tool_input"), project_root(payload)) if isinstance(payload, dict) else None
     except Exception as error:  # a broken guard must never block a working read
         print(f"large-read-guard: {type(error).__name__}: {error}", file=sys.stderr)
         return 0

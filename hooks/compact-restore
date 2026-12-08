@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""
+SessionStart(compact): say again which plan is in flight, which of its steps are not done, and whether approval is
+open, read from `docs/plans/` and the user's own messages.
+
+A compaction replaces the conversation with a summary Claude wrote, so a step it had already forgotten stays
+forgotten. The plan file and the user's messages are not rewritten by the summary. Prints nothing on startup,
+resume or `/clear` (a new task), or when no plan is open. A crash prints nothing.
+"""
+
+from __future__ import annotations
+
+import glob
+import json
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _project import approved, project_root, user_messages  # noqa: E402
+
+STATUS = re.compile(r"^status:\s*(\w+)", re.M)
+STEPS = re.compile(r"^##\s+Steps\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
+OPEN_STEP = re.compile(r"^\s*-\s*\[ \]\s*(.+)$", re.M)
+
+
+def open_plans(root: str) -> list:
+    plans = []
+    for path in sorted(glob.glob(os.path.join(root, "docs", "plans", "*.md")), reverse=True):
+        text = open(path, encoding="utf-8", errors="replace").read()
+        status = STATUS.search(text)
+        if status and status.group(1) in ("draft", "approved"):
+            steps = STEPS.search(text)
+            plans.append((os.path.relpath(path, root), status.group(1),
+                          OPEN_STEP.findall(steps.group(1)) if steps else []))
+    return plans[:3]
+
+
+def context(root: str, transcript: object) -> str | None:
+    plans = open_plans(root)
+    if not plans:
+        return None
+    said = user_messages(transcript) if isinstance(transcript, str) and os.path.isfile(transcript) else []
+    lines = ["The conversation was just compacted. The task in flight, read from the plan files (not the summary):"]
+    for path, status, steps in plans:
+        lines.append(f"- {path} (status: {status}). Steps not done: " + ("; ".join(steps) if steps else "none listed"))
+    lines.append("Approval is open (`duyệt`/`approve` after the last `commit`): source edits are allowed; do not ask "
+                 "again." if approved(said) else
+                 "Approval is not open: source edits wait for the user's `duyệt`/`approve` on the plan.")
+    lines.append("Read the plan file before the next step, and go on from its first step not done.")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        if not isinstance(payload, dict) or payload.get("source") != "compact":
+            return 0
+        text = context(project_root(payload), payload.get("transcript_path"))
+    except Exception as error:  # a broken reminder must not break a session that just compacted
+        print(f"compact-restore: {type(error).__name__}: {error}", file=sys.stderr)
+        return 0
+    if text:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": text}}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

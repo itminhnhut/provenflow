@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""
+PreToolUse(Edit|Write|Bash): what a committed test asserts changes only with an approved plan that says so.
+
+An AI fixing a failing test is tempted to change the test instead of the code: drop the assertion, change the
+expected value, skip the test. This hook denies:
+1. Edit/Write on a test file tracked at HEAD that drops an assertion line HEAD holds (a changed expected value is a
+   dropped line plus a new one), or adds a skip/only marker;
+2. a shell edit in place of an existing test file (`sed -i`, `perl -i`, `>`, `tee`): the check in 1 needs Edit.
+It allows 1 when approval is open (`duyệt`/`approve` after the last `commit`) and an open plan in `docs/plans/`
+lists the test file under `## Old behaviour changed`. A new test file is never checked. A crash allows the call.
+"""
+
+from __future__ import annotations
+
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _project import TEST_PATH, approved, project_root, say, user_messages  # noqa: E402
+
+ASSERTION = re.compile(r"\bexpect\s*\(|\bassert|\.should\b|\bXCTAssert|\bt\.(?:Error|Fatal|Fail)|^\.?(?:not\.)?to[A-Z]")
+DISABLED = re.compile(r"\.(?:skip|only|todo|fixme)\(|\bx(?:it|describe|test)\(|@pytest\.mark\.(?:skip|xfail)|"
+                      r"@unittest\.skip|\bt\.Skip\(|@Disabled\b|@Ignore\b")
+IN_PLACE = re.compile(r"\b(?:sed|perl)\b[^|;&]*\s-\w*i")
+TARGET = re.compile(r"(?:(?<![0-9&])>{1,2}|\btee(?:\s+-a)?)\s*['\"]?([^\s'\";&|<>]+)")
+CD = re.compile(r"^\s*(?:cd|pushd)\s+['\"]?([^\s'\";&|<>]+)")
+SECTION = "Old behaviour changed"
+
+
+def head_text(path: str) -> str | None:
+    done = subprocess.run(["git", "-C", os.path.dirname(path) or ".", "show", f"HEAD:./{os.path.basename(path)}"],
+                          capture_output=True, text=True)
+    return done.stdout if done.returncode == 0 else None
+
+
+def asserted(text: str) -> set:
+    return {line.strip() for line in text.splitlines() if ASSERTION.search(line.strip())}
+
+
+def dropped(path: str, tool: dict) -> list:
+    head = head_text(path)
+    if head is None:
+        return []
+    current = open(path, encoding="utf-8", errors="replace").read() if os.path.isfile(path) else ""
+    if "content" in tool:
+        after = str(tool["content"])
+    else:
+        old, new = str(tool.get("old_string", "")), str(tool.get("new_string", ""))
+        after = current.replace(old, new, -1 if tool.get("replace_all") else 1)
+    kept = {line.strip() for line in after.splitlines()}
+    lost = sorted(line for line in asserted(current) & asserted(head) if line not in kept)
+    if len(DISABLED.findall(after)) > len(DISABLED.findall(head)):
+        lost.append("(a test turned off: skip / only / todo)")
+    return lost
+
+
+def plan_names(root: str, name: str) -> bool:
+    for plan in glob.glob(os.path.join(root, "docs", "plans", "*.md")):
+        text = open(plan, encoding="utf-8", errors="replace").read()
+        if re.search(r"^status:\s*done\b", text, re.M):
+            continue
+        part = re.search(rf"^##\s+{SECTION}\s*$(.*?)(?=^##\s|\Z)", text, re.M | re.S)
+        if part and name in part.group(1):
+            return True
+    return False
+
+
+def shell_target(command: str, cwd: str) -> str | None:
+    folder = cwd
+    for part in re.split(r"[|;&\n]", command):
+        moved = CD.match(part)
+        if moved:
+            folder = os.path.join(folder, os.path.expanduser(moved.group(1)))
+        words = re.findall(r"[\w./@()-]+", part) if IN_PLACE.search(part) else []
+        for word in words + TARGET.findall(part):
+            if TEST_PATH.search(word) and os.path.isfile(os.path.join(folder, os.path.expanduser(word))):
+                return word
+    return None
+
+
+def verdict(payload: dict, root: str) -> str | None:
+    tool = payload.get("tool_input") or {}
+    if not isinstance(tool, dict):
+        return None
+    if payload.get("tool_name") == "Bash":
+        target = shell_target(str(tool.get("command", "")), str(payload.get("cwd") or root))
+        return None if target is None else say(
+            root, f"Editing the existing test `{target}` from the shell: this guard cannot see which assertion "
+                  "changes. Use the Edit tool for test files.",
+            f"Sửa file test có sẵn `{target}` bằng shell: guard không thấy assertion nào bị đổi. Dùng Edit để sửa "
+            "file test.")
+    path = str(tool.get("file_path", ""))
+    if not TEST_PATH.search(path):
+        return None
+    lost = dropped(path, tool)
+    if not lost:
+        return None
+    transcript = payload.get("transcript_path")
+    said = user_messages(transcript) if isinstance(transcript, str) and os.path.isfile(transcript) else []
+    if approved(said) and plan_names(root, os.path.basename(path)):
+        return None
+    shown = "\n".join(f"  - {line[:140]}" for line in lost[:6])
+    return say(
+        root, f"This changes what a committed test asserts (`{os.path.basename(path)}`):\n{shown}\n"
+              "When the code and an old test disagree, suspect the change first. Change the test only when the "
+              f"plan lists this file in a table under `## {SECTION}` (what it asserted, what it will, and why) and "
+              "the user approved that plan.",
+        f"Đổi điều mà test đã commit đang kiểm (`{os.path.basename(path)}`):\n{shown}\n"
+        "Code và test cũ mâu thuẫn thì nghi thay đổi trước. Chỉ đổi test khi kế hoạch ghi file này trong bảng dưới "
+        f"`## {SECTION}` (kiểm gì, sẽ kiểm gì, vì sao) và người dùng đã duyệt kế hoạch đó.")
+
+
+def main() -> int:
+    try:
+        payload = json.load(sys.stdin)
+        if not isinstance(payload, dict):
+            return 0
+        reason = verdict(payload, project_root(payload))
+    except Exception as error:  # a broken guard must not lock every test edit
+        print(f"test-assert-guard: {type(error).__name__}: {error}", file=sys.stderr)
+        return 0
+    if not reason:
+        return 0
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                             "permissionDecisionReason": reason}}, ensure_ascii=False))
+    print(reason, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -10,9 +10,10 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _project import say  # noqa: E402
 from _secrets import find, redact  # noqa: E402
 
-FILTER = "`<lệnh> | " + os.path.join(os.path.dirname(os.path.abspath(__file__)), "_secrets.py") + "`"
+FILTER = "`<command> | " + os.path.join(os.path.dirname(os.path.abspath(__file__)), "_secrets.py") + "`"
 
 
 def tool_text(call: dict) -> str:
@@ -37,15 +38,18 @@ def answer(payload: dict, root: str) -> dict | None:
         calls = [call for call in payload.get("tool_calls") or [] if isinstance(call, dict)]
         labels = []
         for call in calls:
-            labels.extend(label for label in find(tool_text(call), root, allowed) if label not in labels)
+            labels.extend(english for english, _ in find(tool_text(call), root, allowed) if english not in labels)
         return None if not labels else {"hookSpecificOutput": {"hookEventName": "PostToolBatch", "additionalContext": (
-            f"Output vừa rồi có: {', '.join(labels)}. Không chép phần đó ra chat; "
-            f"cần trích thì lọc qua {FILTER}.")}}
+            f"The output above has: {', '.join(labels)}. Do not copy that part into the chat; to quote it, "
+            f"filter it through {FILTER}.")}}
 
     if event == "Stop" and not payload.get("stop_hook_active"):
         message = payload.get("last_assistant_message")
-        labels = find(message, root, allowed) if isinstance(message, str) else []
-        return None if not labels else {"decision": "block", "reason": (
+        labels = [say(root, *pair) for pair in find(message, root, allowed)] if isinstance(message, str) else []
+        return None if not labels else {"decision": "block", "reason": say(
+            root,
+            f"The message just sent has {', '.join(labels)} (hidden on screen, not in the transcript). Tell "
+            f"the user in one line, and from now on filter output through {FILTER}.",
             f"Tin nhắn vừa gửi có {', '.join(labels)} (màn hình đã che, transcript thì không). "
             "Báo người dùng một dòng "
             f"và từ giờ lọc output qua {FILTER}.")}

@@ -15,17 +15,31 @@ from fnmatch import fnmatch
 
 DEFAULT_SOURCE = ["src/*", "*/src/*", "lib/*", "*/lib/*", "app/*", "*/app/*"]
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec)/|\.(test|spec)\.|_test\.|(^|/)test_")
-APPROVE = unicodedata.normalize("NFC", "duyệt")
+APPROVE = (unicodedata.normalize("NFC", "duyệt"), "approve")
 SAID_COMMIT = re.compile(r"^\s*`?commit\b", re.I | re.M)
 
 
-def source_patterns(root: str) -> list:
+def settings(root: str) -> dict:
     try:
         with open(os.path.join(root, ".claude", "provenflow.json"), encoding="utf-8") as handle:
-            patterns = json.load(handle).get("source")
-    except (OSError, ValueError, AttributeError):
-        return DEFAULT_SOURCE
+            loaded = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def source_patterns(root: str) -> list:
+    patterns = settings(root).get("source")
     return patterns if isinstance(patterns, list) and patterns else DEFAULT_SOURCE
+
+
+def say(root: str, english: str, vietnamese: str) -> str:
+    """The message in the project's language: `"language": "vi"` in `.claude/provenflow.json`, English otherwise."""
+    return vietnamese if settings(root).get("language") == "vi" else english
+
+
+def project_root(payload: dict) -> str:
+    return os.environ.get("CLAUDE_PROJECT_DIR") or str(payload.get("cwd") or "") or os.getcwd()
 
 
 def is_source(path: str, root: str) -> bool:
@@ -63,10 +77,11 @@ def user_messages(transcript: str) -> list:
 
 
 def approved(messages: list) -> bool:
-    """True when `duyệt`, alone in a message, came after the last `commit` message (a commit closes the task)."""
+    """True when `duyệt` or `approve`, alone in a message, came after the last `commit` message (a commit closes
+    the task)."""
     open_approval = False
     for text in messages:
-        if text.strip().strip(".!`").lower() == APPROVE:
+        if text.strip().strip(".!`").lower() in APPROVE:
             open_approval = True
         elif SAID_COMMIT.search(text):
             open_approval = False
