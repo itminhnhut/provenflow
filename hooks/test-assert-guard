@@ -7,7 +7,7 @@ expected value, skip the test. This hook denies:
 1. Edit/Write on a test file tracked at HEAD that drops an assertion line HEAD holds (a changed expected value is a
    dropped line plus a new one), or adds a skip/only marker;
 2. a shell edit in place of an existing test file (`sed -i`, `perl -i`, `>`, `tee`): the check in 1 needs Edit.
-It allows 1 when approval is open (`duyệt`/`approve` after the last `commit`) and an open plan in `docs/plans/`
+It allows 1 when approval is open (the approval word after the last `commit`) and an open plan in `docs/plans/`
 lists the test file under `## Old behaviour changed`. A new test file is never checked. A crash allows the call.
 """
 

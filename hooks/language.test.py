@@ -29,6 +29,15 @@ def project(language: str | None) -> str:
         handle.write("x" * 300_000)
     with open(os.path.join(root, "loose.txt"), "w", encoding="utf-8") as handle:
         handle.write("untracked\n")
+    os.makedirs(os.path.join(root, "tests"))
+    with open(os.path.join(root, "tests", "add.test.js"), "w", encoding="utf-8") as handle:
+        handle.write("expect(add(1, 2)).toBe(3)\n")
+    subprocess.run(["git", "-C", root, "add", "tests"], check=True)
+    subprocess.run(["git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                    "commit", "-qm", "test"], check=True)
+    os.makedirs(os.path.join(root, "docs", "plans"))
+    with open(os.path.join(root, "docs", "plans", "2026-01-01-login.md"), "w", encoding="utf-8") as handle:
+        handle.write("---\nstatus: draft\n---\n\n# Login\n\n## Steps\n\n- [ ] 1. form\n")
     with open(os.path.join(root, "t.jsonl"), "w", encoding="utf-8") as handle:
         handle.write(json.dumps({"type": "user", "message": {"content": "add login"}}) + "\n")
     return root
@@ -48,7 +57,7 @@ def shown(hook: str, root: str, payload: dict) -> str:
 
 
 def is_vietnamese(text: str) -> bool:
-    return bool(VIETNAMESE.search(text.replace("duyệt", "")))
+    return bool(VIETNAMESE.search(text))
 
 
 def check(name: str, got: object, want: object) -> None:
@@ -81,6 +90,10 @@ SHOWN_TO_USER = [
     ("leak-guard", lambda r: stop("The adapter is at wss://edge.internal.test/ws")),
     ("leak-guard", lambda r: {"hook_event_name": "MessageDisplay", "delta": "at wss://edge.internal.test/ws"}),
     ("setup-check", lambda r: {"hook_event_name": "SessionStart", "source": "startup"}),
+    ("test-assert-guard", lambda r: bash("sed -i '' s/3/4/ tests/add.test.js")),
+    ("test-assert-guard", lambda r: {"hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {
+        "file_path": os.path.join(r, "tests", "add.test.js"), "old_string": "expect(add(1, 2)).toBe(3)\n",
+        "new_string": ""}}),
 ]
 MODEL_ONLY = [
     ("git-grep-untracked-hint", lambda r: {**bash("git grep login"), "hook_event_name": "PostToolUse"}),
@@ -98,12 +111,35 @@ for hook, payload in MODEL_ONLY:
     said = shown(hook, vietnamese, payload(vietnamese))
     check(f"{hook}: model-only text stays English", bool(said) and not is_vietnamese(said), True)
 
-check("approval-guard names `approve`", "`approve`" in shown(*SHOWN_TO_USER[0][:1], english,
-                                                             SHOWN_TO_USER[0][1](english)), True)
+
+
+def printed(hook: str, root: str) -> str:
+    """Plain stdout of a SessionStart hook (it becomes context)."""
+    return subprocess.run([os.path.join(HERE, hook)], input=json.dumps({"hook_event_name": "SessionStart"}),
+                          capture_output=True, text=True, env={**os.environ, "CLAUDE_PROJECT_DIR": root}).stdout
+
+
+COMPACT = {"hook_event_name": "SessionStart", "source": "compact"}
+chosen_english = project("en")
+for root, word, other in ((english, "approve", "duyệt"), (vietnamese, "duyệt", "approve")):
+    language = "vi" if root == vietnamese else "en"
+    for name, said in (("approval-guard reason", shown(*SHOWN_TO_USER[0][:1], root, SHOWN_TO_USER[0][1](root))),
+                       ("compact-restore context", shown("compact-restore", root, COMPACT)),
+                       ("session-rule context", printed("session-rule", vietnamese if language == "vi" else
+                                                        chosen_english))):
+        check(f"{name} ({language}) names only the approval word `{word}`",
+              f"`{word}`" in said and f"`{other}`" not in said, True)
+said = printed("session-rule", english)
+check("session-rule names no approval word before a language is chosen (setup may pick Vietnamese)",
+      "`approve`" not in said and "`duyệt`" not in said and "skills that fit the task" in said, True)
 check("report-guard takes **Checked** / **Not checked**",
       shown("report-guard", english, stop("**Checked**\n- x\n**Not checked**\n- y\nType `commit` to commit.")), "")
 check("report-guard still takes **Đã kiểm** / **Chưa kiểm**",
       shown("report-guard", english, stop("**Đã kiểm**\n- x\n**Chưa kiểm**\n- y\nGõ `commit` để commit.")), "")
+check("report-guard takes a colon inside the bold: **Checked:** / **Not checked:**",
+      shown("report-guard", english, stop("**Checked:**\n- x\n**Not checked:**\n- y\nType `commit` to commit.")), "")
+check("report-guard takes **Đã kiểm:** / **Chưa kiểm:**",
+      shown("report-guard", vietnamese, stop("**Đã kiểm:**\n- x\n**Chưa kiểm:**\n- y\nGõ `commit` để commit.")), "")
 check("report-guard names the English headings", "**Checked**" in shown("report-guard", english,
                                                                          stop("Done.\nType `commit` to commit.")), True)
 

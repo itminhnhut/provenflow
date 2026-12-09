@@ -86,6 +86,16 @@ def main() -> int:
     code, out = run(root, "--dry-run", "--graphify", "--obsidian", "--plans", "local")
     results.append(("--dry-run writes nothing and says what it would do", code == 0 and tree(root) == before and "would" in out))
 
+    for language, word, other in (("en", "approve", "duyệt"), ("vi", "duyệt", "approve")):
+        root = repo()
+        os.makedirs(os.path.join(root, ".claude"))
+        with open(os.path.join(root, ".claude", "provenflow.json"), "w", encoding="utf-8") as handle:
+            handle.write('{"language": "%s"}' % language)
+        run(root)
+        plans = text(root, "docs/plans/README.md")
+        results.append((f"plans index ({language}) names only the approval word `{word}`",
+                        f"`{word}`" in plans and f"`{other}`" not in plans))
+
     outside = os.path.realpath(tempfile.mkdtemp(prefix="provenflow-nogit."))
     code, out = run(outside)
     results.append(("outside a git repo: exit 2, nothing written", code == 2 and "git" in out and tree(outside) == {}))

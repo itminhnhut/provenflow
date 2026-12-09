@@ -6,7 +6,7 @@ writes it as Markdown in the project's own repo, so git shares and reviews it li
 
 ```
 docs/
-  plans/            one file per change, written before the code, approved with `approve` (or `duyệt`)
+  plans/            one file per change, written before the code, approved with the approval word
   wiki/features/    one page per feature: how it works now
   wiki/research/    one page per library, tool or spec: quotes from primary sources, with the version
 ```
@@ -30,7 +30,9 @@ Plans and wiki pages hold file names and design notes. In a public repo they are
 
 ## Obsidian (optional viewer)
 
-Open the `docs/` folder as a vault (Obsidian → **Open folder as vault**). You get links, backlinks, search and the
+`/provenflow:setup` installs it when you choose it and it is missing (macOS `brew install --cask obsidian`, Windows
+`winget install -e --id Obsidian.Obsidian`, Linux `flatpak install flathub md.obsidian.Obsidian`). Open the `docs/`
+folder as a vault (Obsidian → **Open folder as vault**). You get links, backlinks, search and the
 graph view over plans and wiki pages. Obsidian is "free for all purposes, including personal, commercial, and
 non-profit use" (obsidian.md/license).
 
@@ -83,4 +85,5 @@ Each project keeps its own `docs/wiki/`. Research about a shared library can be 
 records its version, so an old copy is easy to spot.
 
 Sources (read 2026-12-08): obsidian.md/license; Obsidian help "Collaborate on a shared vault"; Vinzent03/obsidian-git
-README (2.44.0); docs.graphify.com quickstart and cookbook "shared-team-graph"; graphify 0.9.118 package metadata.
+README (2.44.0); docs.graphify.com quickstart and cookbook "shared-team-graph"; graphify 0.9.118 package metadata. Install ids (read 2026-12-09): obsidian.md/help/install (flatpak
+`md.obsidian.Obsidian`), winstall.app (winget `Obsidian.Obsidian`), `brew info --cask obsidian`.

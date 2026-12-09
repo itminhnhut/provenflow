@@ -17,12 +17,13 @@ The user must not be the one who finds what a careful second look would have fou
 5. **Knowledge** (when `docs/wiki/` exists): a finished feature writes or updates `docs/wiki/features/<name>.md`
    (template: `${CLAUDE_PLUGIN_ROOT}/templates/wiki-feature.md`), saying how it works now; the plan's `status`
    becomes `done`. A bug whose cause teaches a rule adds that rule, with its test, to the feature page.
-6. **Report**, in the user's language (headings in Vietnamese when `.claude/provenflow.json` has
-   `"language": "vi"`):
+6. **Report**, in the user's language. Headings and the last line follow `.claude/provenflow.json`: English by
+   default, Vietnamese (**Đã kiểm**, **Chưa kiểm**, "gõ `commit` để commit") when it has `"language": "vi"`; use
+   one set only:
    - the result, first line;
-   - **Checked** (**Đã kiểm**): each command and its real result;
-   - **Not checked** (**Chưa kiểm**): what was not run and why, or `none` with the reason;
-   - then, only if the user may want it: type `commit` to commit (gõ `commit` để commit).
+   - **Checked**: each command and its real result;
+   - **Not checked**: what was not run and why, or `none` with the reason;
+   - then, only if the user may want it: type `commit` to commit.
 7. **Retro**, optional: when the session stumbled (a blocked hook, a failed command, a compaction), the `retro`
    skill proposes setup changes that would have prevented it.
 

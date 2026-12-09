@@ -38,7 +38,7 @@ Agents: `tracer`, `reviewer`, `runner`, `researcher`.
 
 | Guard | What it does | How to get past |
 |---|---|---|
-| `approval-guard` | blocks source edits | send `approve` (or `duyệt`), alone in a message; a `commit` closes it |
+| `approval-guard` | blocks source edits | send `approve` alone in a message (`duyệt` in a Vietnamese project); a `commit` closes it |
 | `test-assert-guard` | blocks an edit that removes an assertion from a committed test, or skips a test | list the test under `## Old behaviour changed` in the approved plan |
 | `report-guard` | sends back a `commit` request without **Checked** and **Not checked** | add them |
 | `git-commit-gate` | blocks `git add`, `git commit` | send a message with a line starting `commit` |
@@ -52,8 +52,8 @@ Agents: `tracer`, `reviewer`, `runner`, `researcher`.
 | `leak-guard` | masks secrets on screen and warns | do not copy them |
 
 Guards need `python3`. They answer in English; `"language": "vi"` in `.claude/provenflow.json` switches them to
-Vietnamese (`/provenflow:setup` asks). Both words work in both languages: `approve` = `duyệt`, **Checked** =
-**Đã kiểm**, **Not checked** = **Chưa kiểm**.
+Vietnamese (`/provenflow:setup` asks first). Each language shows its own words: `approve` / `duyệt`, **Checked** /
+**Đã kiểm**, **Not checked** / **Chưa kiểm**. Either word is accepted in both.
 
 ## Always on
 

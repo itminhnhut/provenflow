@@ -14,6 +14,7 @@ Never overwrites a file and never adds a line twice, so it is safe to run again.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -23,7 +24,7 @@ TEMPLATES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 INDEXES = {
     "docs/plans/README.md": (
         "# Plans\n\nOne file per change: `YYYY-MM-DD-<kebab-name>.md`, written before the code and approved with "
-        "`duyệt`.\nA later change to the same code starts by reading the plans that list its files.\n"
+        "`{approve}`.\nA later change to the same code starts by reading the plans that list its files.\n"
     ),
     "docs/wiki/features/README.md": (
         "# Features\n\nOne page per feature: how it works now. Updated when a change to it is finished.\n"
@@ -33,6 +34,16 @@ INDEXES = {
         "Read the page before researching again; update it rather than writing a second one.\n"
     ),
 }
+
+
+def approval_word(root: str) -> str:
+    """`duyệt` when `.claude/provenflow.json` sets `"language": "vi"`, else `approve` (as the hooks ask)."""
+    try:
+        with open(os.path.join(root, ".claude", "provenflow.json"), encoding="utf-8") as handle:
+            language = json.load(handle).get("language")
+    except (OSError, ValueError, AttributeError):
+        language = None
+    return "duyệt" if language == "vi" else "approve"
 
 
 def git(root: str, *args: str) -> str | None:
@@ -95,7 +106,7 @@ def main() -> int:
         return 2
     setup = Setup(root, args.dry_run)
     for path, content in INDEXES.items():
-        setup.file(path, content)
+        setup.file(path, content.replace("{approve}", approval_word(root)))
     if args.plans == "local":
         exclude = git(root, "rev-parse", "--git-path", "info/exclude") or ".git/info/exclude"
         setup.line(exclude, "docs/plans/")

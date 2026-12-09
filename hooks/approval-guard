@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-PreToolUse(Edit|Write|NotebookEdit|Bash): source files change only after the user sent `duyệt`.
+PreToolUse(Edit|Write|NotebookEdit|Bash): source files change only after the user sent the approval word
+(`approve`, `duyệt` in a Vietnamese project; both work in either).
 
 For Bash, only plain writes are seen: a redirect, `tee`, `sed -i`, `perl -pi`, `rm`, `mv`, `cp`. A program that
 writes files itself is not seen. Any crash passes.
@@ -19,10 +20,10 @@ from _script_body import with_scripts
 from _shell_vars import expand
 
 HEREDOC_BODY = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", re.S)
-REASON = ("Source files may not change yet: the user has not sent `approve` (or `duyệt`) alone in a message. "
+REASON = ("Source files may not change yet: the user has not sent `approve` alone in a message. "
           "Write the plan or the tests first, sum them up for the user, then ask for `approve`. Do not look for "
           "another way to write the file.",
-          "Chưa được sửa mã nguồn: người dùng chưa gửi `duyệt` (hoặc `approve`), một tin chỉ có đúng chữ đó. Viết "
+          "Chưa được sửa mã nguồn: người dùng chưa gửi `duyệt`, một tin chỉ có đúng chữ đó. Viết "
           "kế hoạch hoặc test trước, tóm tắt cho người dùng rồi xin `duyệt`. Không tìm cách ghi file bằng đường "
           "khác.")
 SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")"}

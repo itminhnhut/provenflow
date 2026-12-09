@@ -1,6 +1,6 @@
 ---
 date: YYYY-MM-DD
-status: draft        # draft → approved (after `approve` / `duyệt`) → done
+status: draft        # draft → approved (after the user's approval word) → done
 files: []            # paths this plan changes, so a later grep finds it
 ---
 

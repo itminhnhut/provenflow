@@ -2,6 +2,17 @@
 
 After an update, run `/reload-plugins`. How to update: [docs/install.md](docs/install.md#update).
 
+## 0.2.1 (2026-12-09)
+
+- One approval word per language: an English project is only ever asked for `approve`, a Vietnamese project for
+  `duyệt` (guard messages, the session-start rule, the post-compaction reminder, `docs/plans/README.md` written by
+  setup). Either word still approves.
+- `/provenflow:setup` asks the language first (English / Tiếng Việt) and runs the rest in it. Choosing graphify
+  or Obsidian now installs it when missing, instead of only printing the install line.
+- `report-guard` no longer blocks a report whose headings carry the colon inside the bold (`**Checked:**`,
+  `**Đã kiểm:**`).
+- `/provenflow:done-check` writes one heading set, the project's language's.
+
 ## 0.2.0 (2026-12-08)
 
 - `test-assert-guard`: an edit that removes an assertion from a committed test, or adds a skip, is blocked unless

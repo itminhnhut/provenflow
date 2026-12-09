@@ -23,7 +23,8 @@ def missing(message: str) -> list:
     text = unicodedata.normalize("NFC", message).strip()
     if not text or not ASKS_COMMIT.search(text.splitlines()[-1]):
         return []
-    return [pair for pair in REQUIRED if not any(heading in text for heading in pair)]
+    return [pair for pair in REQUIRED
+            if not any(heading in text or heading[:-2] + ":**" in text for heading in pair)]  # `**Checked:**` too
 
 
 def main() -> int:

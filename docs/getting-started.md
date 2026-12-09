@@ -29,15 +29,22 @@ Messages from provenflow are in English. Setup can switch them to Vietnamese.
 /provenflow:setup
 ```
 
-Claude reads the project and asks a few questions:
+It asks the language first, then runs in it:
+
+```
+Language for provenflow / Ngôn ngữ: English or Tiếng Việt?
+```
+
+Then it reads the project, shows which folders it takes as source, and asks once:
 
 | It asks | What it means |
 |---|---|
-| Which folders are source? | Edits there wait for your approval. Tests, docs and config never wait. |
-| English or Vietnamese? | The language of guard messages and report headings. |
 | Plans shared or local? | Shared: plans are committed and teammates see them. Local: only on your clone. |
-| graphify? | Optional code map that helps find who calls what. Runs on your machine. |
-| Obsidian? | Optional viewer for `docs/`. |
+| graphify? | Optional code map that helps find who calls what. Runs on your machine. Yes installs it when missing (`uv`, or `pipx`) and builds the map. |
+| Obsidian? | Optional app to read `docs/`. Yes installs it when missing (`brew`, `winget` or `flatpak`; else the download link). |
+
+It ends by telling you the protected folders, your test command and your approval word: `approve`, or `duyệt` if
+you chose Tiếng Việt. Edits to source wait for that word; tests, docs and config never wait.
 
 It creates only what is missing, so running it again is safe. Commit what it created (`.claude/provenflow.json`,
 `docs/`, `.gitignore` lines) so teammates get the same setup. Details: [knowledge.md](knowledge.md).
@@ -70,7 +77,7 @@ fix. Same approval and commit as above.
 
 | Word | Effect |
 |---|---|
-| `approve` | alone in a message: approves the plan shown; source edits are allowed until the next `commit`. `duyệt` works the same |
+| `approve` | alone in a message: approves the plan shown; source edits are allowed until the next `commit`. A Vietnamese project asks for `duyệt` instead; either works |
 | `commit` | at the start of a line: lets Claude run `git add` and `git commit` while it is your latest message |
 
 Only your own messages count: Claude cannot approve or commit for you.

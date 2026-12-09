@@ -59,7 +59,7 @@ subprocess.run(["git", "init", "-q", root], check=True)
 write("tests/add.test.ts", TS)
 write("tests/test_add.py", PY)
 git("add", "-A")
-git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "tests")
+git("-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "tests")
 
 check("dropping an assertion is blocked", edit("tests/add.test.ts", "  expect(add(1, 2)).toBe(3)\n", "")[0], True)
 check("changing the expected value is blocked",

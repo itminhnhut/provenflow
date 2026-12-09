@@ -17,7 +17,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _project import approved, project_root, user_messages  # noqa: E402
+from _project import approval_word, approved, project_root, user_messages  # noqa: E402
 
 STATUS = re.compile(r"^status:\s*(\w+)", re.M)
 STEPS = re.compile(r"^##\s+Steps\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
@@ -44,9 +44,9 @@ def context(root: str, transcript: object) -> str | None:
     lines = ["The conversation was just compacted. The task in flight, read from the plan files (not the summary):"]
     for path, status, steps in plans:
         lines.append(f"- {path} (status: {status}). Steps not done: " + ("; ".join(steps) if steps else "none listed"))
-    lines.append("Approval is open (`duyệt`/`approve` after the last `commit`): source edits are allowed; do not ask "
-                 "again." if approved(said) else
-                 "Approval is not open: source edits wait for the user's `duyệt`/`approve` on the plan.")
+    word = approval_word(root)
+    lines.append(f"Approval is open (`{word}` after the last `commit`): source edits are allowed; do not ask again."
+                 if approved(said) else f"Approval is not open: source edits wait for the user's `{word}` on the plan.")
     lines.append("Read the plan file before the next step, and go on from its first step not done.")
     return "\n".join(lines)
 

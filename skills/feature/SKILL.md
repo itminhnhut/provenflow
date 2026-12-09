@@ -1,12 +1,12 @@
 ---
-description: Plan and build a new feature or a change of behaviour — read the related code, write a short plan, get the user's `approve`, build it test first. Use when the user asks for something new or different (not a bug fix).
+description: Plan and build a new feature or a change of behaviour — read the related code, write a short plan, get the user's approval, build it test first. Use when the user asks for something new or different (not a bug fix).
 argument-hint: "[what to build]"
 ---
 
 # Feature: $ARGUMENTS
 
 Reply in the user's language, in plain words. A request is a goal: done means the result was observed.
-Source files do not change before the user sends `approve` (or `duyệt`, the same word in Vietnamese). Tests and the plan may be written before that.
+Source files do not change before the user sends the approval word the session start names (`approve`; `duyệt` in a Vietnamese project). Tests and the plan may be written before that.
 
 1. **Request.** Restate it and its scope in one sentence. Fill gaps from the code and docs first. Ask only what they
    cannot answer, once, in one batch.
@@ -24,8 +24,8 @@ Source files do not change before the user sends `approve` (or `duyệt`, the sa
    behaviour, the existing tests whose assertions change (`## Old behaviour changed`, or `none`), and what will not
    be checked. Library questions go to the `researcher` agent. A plan that touches more than a few
    files gets one pass by the `reviewer` agent.
-6. **Approval.** Show the plan in a few lines, name its path, end with: type `approve` (Vietnamese projects: gõ
-   `duyệt`). Stop. Only that word approves: not "ok", not silence. A plan that changes later needs it again.
+6. **Approval.** Show the plan in a few lines, name its path, end with: type
+   the approval word the session start names (`approve`; `duyệt` in a Vietnamese project), only that word. Stop. Only that word approves: not "ok", not silence. A plan that changes later needs it again.
 7. **Build.** For each behaviour: write the test, run it and see it fail for the expected reason, change the code,
    see it pass, then tick the step in the plan. Fix the cause; never add a guard, retry or test tweak that only
    hides a symptom. An old test that disagrees with the change is evidence against the change, not a test to edit.

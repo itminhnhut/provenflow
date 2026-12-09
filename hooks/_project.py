@@ -38,6 +38,11 @@ def say(root: str, english: str, vietnamese: str) -> str:
     return vietnamese if settings(root).get("language") == "vi" else english
 
 
+def approval_word(root: str) -> str:
+    """The word the user is asked to send: `approve`, or `duyệt` in a Vietnamese project. Both approve anywhere."""
+    return say(root, APPROVE[1], APPROVE[0])
+
+
 def project_root(payload: dict) -> str:
     return os.environ.get("CLAUDE_PROJECT_DIR") or str(payload.get("cwd") or "") or os.getcwd()
 
