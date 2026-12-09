@@ -21,6 +21,23 @@ folders, and lays out the team's shared knowledge: plans and wiki pages in `docs
 [graphify](https://github.com/Graphify-Labs/graphify) and [Obsidian](https://obsidian.md). How that works:
 [docs/knowledge.md](docs/knowledge.md).
 
+### What setup asks, and what to choose
+
+Setup runs in your project with no flags to learn: it asks, you answer in plain words. Nothing is overwritten, and
+you can run it again later to change an answer.
+
+| It asks | Choose | Why |
+|---|---|---|
+| Language: English or Tiếng Việt | the language you talk to Claude in | sets guard messages, report headings and your approval word (`approve` or `duyệt`) |
+| Which folders are source | accept the list it proposes, or correct it | edits there wait for your approval; tests, docs and config never wait |
+| Plans: shared or local | **shared** for a team (plans are committed, teammates and their Claude read them); **local** if you work alone or the repo is not yours to add `docs/` to | local hides `docs/plans/` for your clone only |
+| graphify (code map) | **yes** for a large codebase where "who calls this?" matters; **no** for a small one | runs on your machine, no API key; installs through `uv` or `pipx` if missing; it only reads code, never docs |
+| Obsidian (note reader) | **yes** only if you want to browse `docs/` as linked notes; **no** is fine, the files are plain Markdown | optional; installs the app if missing |
+
+A first run for most people: your language, accept the folders, **shared**, graphify **no**, Obsidian **no**. Add the
+last two later when you want them. Setup tells you what it created; commit those files (`.claude/provenflow.json`,
+`docs/`) so teammates get the same setup. Step by step: [docs/getting-started.md](docs/getting-started.md).
+
 ## Skills
 
 | Command | Use it for |

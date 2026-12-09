@@ -41,7 +41,9 @@ STDIN_CASES = [
 
 def run(payload: object) -> tuple:
     raw = payload if isinstance(payload, str) else json.dumps(payload)
-    proc = subprocess.run([HOOK], input=raw, capture_output=True, text=True)
+    # The hook only judges zsh sessions ($SHELL), so the cases pin it: a bash CI runner must not decide the result.
+    env = {**os.environ, "SHELL": "/bin/zsh"}
+    proc = subprocess.run([HOOK], input=raw, capture_output=True, text=True, env=env)
     return proc.stdout.strip(), proc.returncode, proc.stderr.strip()
 
 

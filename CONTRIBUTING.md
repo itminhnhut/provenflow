@@ -9,7 +9,7 @@ python3 scripts/test            # every *.test.py under hooks/, scripts/ and ski
 python3 scripts/test leak       # only files whose name contains "leak"
 ```
 
-It needs Python 3.9 or newer and `git`. CI runs it on Linux and macOS, Python 3.9 to 3.13.
+It needs Python 3.9 or newer, `git` and `zsh` (one test runs a real zsh; it is skipped when zsh is missing). CI runs it on Linux and macOS, Python 3.9 to 3.13.
 
 ## Changing a hook
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 
@@ -42,6 +43,9 @@ def wired() -> bool:
 
 
 def main() -> int:
+    if not shutil.which("zsh"):
+        print("skipped: zsh is not installed (the probe runs in a real zsh)")
+        return 0
     results = []
     with tempfile.TemporaryDirectory() as tmp:
         env_file = os.path.join(tmp, "env.sh")
