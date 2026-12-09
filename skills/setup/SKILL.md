@@ -33,8 +33,10 @@ description: Set provenflow up in this project — find where its source lives a
    ```
 
    It never overwrites a file. Templates for plans and wiki pages: `${CLAUDE_PLUGIN_ROOT}/templates/`.
-6. **graphify**, if chosen (the yes of step 5 covers installing it):
-   - missing → install it: `uv tool install 'graphifyy[mcp]'` (`[mcp]` is needed by `graphify affected`); no `uv` →
+6. **graphify**, if chosen (the yes of step 5 covers installing it; still say the exact command and package before
+   running it):
+   - missing → install it: `uv tool install 'graphifyy[mcp]'` (`graphifyy`, two y's, is graphify's real PyPI name;
+     `[mcp]` is needed by `graphify affected`); no `uv` →
      `pipx install 'graphifyy[mcp]'`; neither → give the uv install page (https://docs.astral.sh/uv/) and stop this
      step. Then `command -v graphify` again; still missing → name the folder to add to PATH (`uv tool dir --bin`).
    - then run `graphify update .` (code only, no API key) and offer `graphify hook install` (rebuilds after each

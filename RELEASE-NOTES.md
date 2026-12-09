@@ -2,6 +2,29 @@
 
 After an update, run `/reload-plugins`. How to update: [docs/install.md](docs/install.md#update).
 
+## 0.3.0 (2026-12-09)
+
+Security hardening and a test runner, for public use.
+
+- **One shell parser for every shell guard** (`hooks/_shell_words.py`, `_shell_writes.py`): quotes, `$'..'`,
+  escapes, subshells, `$(..)`, backticks, redirects, here-documents and here-strings, `bash -c`, `eval`, `source`,
+  and wrappers (`env`, `sudo`, `xargs`, `timeout`, `nohup`, ...). It never raises and is linear in time, so a hostile
+  command can no longer make a guard crash or hang (a crash made Claude Code skip the guard).
+- `git-commit-gate`: also gates `merge`, `cherry-pick`, `revert`, `am`, git aliases, `git -C/-c ...` forms, script
+  files, and `git commit` inside `python -c` / `node -e` / `bash <<<` and similar.
+- `git-discard-guard`: also catches forced `rm`, `read-tree --reset/-u`, forced `worktree remove`,
+  `checkout-index -f` and `checkout -p`, behind wrappers and `cd`.
+- `approval-guard`: judges every shell write target (also `cp`, `mv`, `install`, `dd of=`, `perl -i`, `truncate`,
+  `patch`, ...) and directories that contain source; paths are compared case-insensitively on macOS and Windows.
+- `test-assert-guard`: also watches `NotebookEdit` and shell writes to tests; comments no longer hide an assertion.
+- `leak-guard`: masks API-key shapes (GitHub, OpenAI-style, AWS, Slack, Google, GitLab, JWT, `Bearer`) and private
+  key blocks; shows `~` instead of your home folder; a regex that could take minutes on a large paste is now linear.
+- Every hook reads stdin as UTF-8 whatever the locale, and survives invalid input
+  (`hooks/hostile-input.test.py`).
+- `knowledge-setup` refuses to write into a parent repository or through a symlink.
+- New: `python3 scripts/test` runs all tests; GitHub Actions run them on Linux and macOS, Python 3.9-3.13;
+  `SECURITY.md`, `CONTRIBUTING.md`.
+
 ## 0.2.1 (2026-12-09)
 
 - One approval word per language: an English project is only ever asked for `approve`, a Vietnamese project for

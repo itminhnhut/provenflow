@@ -55,12 +55,25 @@ class Setup:
     def __init__(self, root: str, dry_run: bool) -> None:
         self.root = root
         self.dry_run = dry_run
+        common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        self.bases = [os.path.realpath(root)] + ([os.path.realpath(common)] if common else [])
 
     def say(self, action: str, path: str) -> None:
         print(f"{'would ' + action if self.dry_run else action}: {path}")
 
+    def linked_out(self, target: str, shown: str) -> bool:
+        """True (and says so) when writing `target` would go through a symlink, or out of the repo and its git
+        folder: a linked `.gitignore` or `docs/` would have the write land in some other file."""
+        full = os.path.realpath(target)
+        if os.path.islink(target) or not any(full == base or full.startswith(base + os.sep) for base in self.bases):
+            self.say("skipped (a symlink, or it leads out of the repo)", shown)
+            return True
+        return False
+
     def file(self, path: str, content: str) -> None:
         target = os.path.join(self.root, path)
+        if self.linked_out(target, path):
+            return None
         if os.path.exists(target):
             return self.say("exists", path)
         if not self.dry_run:
@@ -72,6 +85,8 @@ class Setup:
     def line(self, path: str, line: str) -> None:
         target = path if os.path.isabs(path) else os.path.join(self.root, path)
         shown = os.path.relpath(target, self.root)
+        if self.linked_out(target, shown):
+            return None
         try:
             with open(target, encoding="utf-8") as handle:
                 old = handle.read()
@@ -103,6 +118,10 @@ def main() -> int:
     root = git(args.project, "rev-parse", "--show-toplevel")
     if root is None:
         print(f"not a git repository: {args.project}. The knowledge is shared through git; run `git init` first.")
+        return 2
+    if os.path.realpath(root) != os.path.realpath(args.project):
+        print(f"{args.project} is a folder inside the git repository {root}, not its top. Run this on {root}, or "
+              f"`git init` in {args.project} first; nothing was written.")
         return 2
     setup = Setup(root, args.dry_run)
     for path, content in INDEXES.items():

@@ -74,15 +74,18 @@ and your own messages, not from the summary.
 
 ## Limits
 
-- `approval-guard` sees Edit, Write and plain shell writes (redirect, `tee`, `sed -i`, `rm`, `mv`, `cp`). A program
-  that writes files itself gets through.
-- Guards are for mistakes, not for a determined user: removing the plugin removes them.
+provenflow's hooks are guardrails against mistakes, not a sandbox: removing the plugin removes them, and a program
+that writes files itself (a script, `python -c`) gets past `approval-guard`. The full list and how to report a
+bypass are in [SECURITY.md](SECURITY.md).
 
 ## Tests
 
 ```
-for f in hooks/*.test.py scripts/*.test.py skills/*/*.test.py; do python3 -B "$f"; done
+python3 scripts/test
 ```
+
+Runs every `*.test.py` (Python 3.9+, `git`). CI runs it on Linux and macOS. To contribute, see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

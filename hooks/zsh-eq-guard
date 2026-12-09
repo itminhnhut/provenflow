@@ -11,7 +11,7 @@ import os
 import re
 import sys
 
-from _project import project_root, say
+from _project import project_root, read_payload, say
 from _script_body import with_scripts
 
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2(?=[\n;)]|$)", re.DOTALL)
@@ -58,7 +58,7 @@ def main() -> int:
     try:
         if not os.environ.get("SHELL", "").endswith("zsh"):
             return 0  # the slips below are zsh's own; another shell must not be blocked for them
-        payload = json.load(sys.stdin)
+        payload = read_payload()
         if not isinstance(payload, dict):
             return 0
         tool_input = payload.get("tool_input")

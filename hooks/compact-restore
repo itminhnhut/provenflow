@@ -17,7 +17,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _project import approval_word, approved, project_root, user_messages  # noqa: E402
+from _project import approval_word, approved, project_root, read_payload, user_messages  # noqa: E402
 
 STATUS = re.compile(r"^status:\s*(\w+)", re.M)
 STEPS = re.compile(r"^##\s+Steps\s*$(.*?)(?=^##\s|\Z)", re.M | re.S)
@@ -53,7 +53,7 @@ def context(root: str, transcript: object) -> str | None:
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
+        payload = read_payload()
         if not isinstance(payload, dict) or payload.get("source") != "compact":
             return 0
         text = context(project_root(payload), payload.get("transcript_path"))

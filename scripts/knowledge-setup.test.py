@@ -100,6 +100,29 @@ def main() -> int:
     code, out = run(outside)
     results.append(("outside a git repo: exit 2, nothing written", code == 2 and "git" in out and tree(outside) == {}))
 
+    # Audit 2026-12-09: a project folder inside a bigger repo (a dotfiles $HOME) got the files at that repo's top.
+    parent = repo()
+    child = os.path.join(parent, "work", "app")
+    os.makedirs(child)
+    before = tree(parent)
+    code, out = run(child)
+    results.append(("a folder inside another repo: exit 2, nothing written there",
+                    code == 2 and tree(parent) == before and parent in out))
+
+    # A .gitignore that is a symlink would have the line appended to the file it points at.
+    root = repo()
+    elsewhere = os.path.realpath(tempfile.mkdtemp(prefix="provenflow-elsewhere."))
+    os.symlink(os.path.join(elsewhere, "target"), os.path.join(root, ".gitignore"))
+    code, out = run(root, "--graphify")
+    results.append(("a symlinked .gitignore is not written through", not os.path.exists(os.path.join(elsewhere, "target"))
+                    and "symlink" in out))
+    root = repo()
+    elsewhere = os.path.realpath(tempfile.mkdtemp(prefix="provenflow-elsewhere."))
+    os.symlink(elsewhere, os.path.join(root, "docs"))
+    code, out = run(root)
+    results.append(("a docs folder that links outside the repo is not written through",
+                    os.listdir(elsewhere) == [] and "symlink" in out))
+
     for name, ok in results:
         print(f"{'ok  ' if ok else 'FAIL'} {name}")
     passed = sum(ok for _, ok in results)

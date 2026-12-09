@@ -10,7 +10,7 @@ import os
 import subprocess
 import sys
 
-from _project import say
+from _project import read_payload, say
 
 REPO = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
 MAX_LINES = 10
@@ -42,7 +42,7 @@ def reason_for(tool_input: object) -> str | None:
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
+        payload = read_payload()
         reason = reason_for(payload.get("tool_input")) if isinstance(payload, dict) else None
     except Exception as error:  # a broken hint must never block a working read
         print(f"read-path-hint: {type(error).__name__}: {error}", file=sys.stderr)

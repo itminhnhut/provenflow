@@ -93,6 +93,30 @@ check("sed -i on a test file is blocked",
       run("Bash", {"command": "sed -i '' 's/3/4/' tests/add.test.ts"})[0], True)
 check("a redirect into a test file is blocked", run("Bash", {"command": "echo x > tests/add.test.ts"})[0], True)
 check("reading a test file passes", run("Bash", {"command": "cat tests/add.test.ts | head"})[0], False)
+# Audit 2026-12-09: each of these silenced an assertion.
+check("commenting an assertion out with /* */ is blocked",
+      edit("tests/add.test.ts", "  expect(add(1, 2)).toBe(3)\n", "  /*\n  expect(add(1, 2)).toBe(3)\n  */\n")[0], True)
+check("commenting an assertion out with // is blocked",
+      edit("tests/add.test.ts", "  expect(", "  // expect(")[0], True)
+check("commenting a python assert out is blocked", edit("tests/test_add.py", "    assert", "    # assert")[0], True)
+for name, command in (("cp over a test file", "cp /tmp/empty.ts tests/add.test.ts"),
+                      ("mv over a test file", "mv /tmp/empty.ts tests/add.test.ts"),
+                      ("rm of a test file", "rm tests/add.test.ts"),
+                      ("git checkout of an old test file", "git checkout HEAD~3 -- tests/add.test.ts"),
+                      ("a cd then a redirect", "cd tests && echo x > add.test.ts"),
+                      ("a subshell redirect", "(echo x > tests/add.test.ts)")):
+    check(name + " is blocked", run("Bash", {"command": command})[0], True)
+NOTEBOOK = {"cells": [{"id": "c1", "cell_type": "code", "source": ["assert add(1, 2) == 3\n"], "metadata": {},
+                       "outputs": [], "execution_count": None}], "metadata": {}, "nbformat": 4, "nbformat_minor": 5}
+write("tests/add_test.ipynb", json.dumps(NOTEBOOK))
+git("add", "-A")
+git("-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "notebook")
+check("NotebookEdit dropping an assertion is blocked",
+      run("NotebookEdit", {"notebook_path": os.path.join(root, "tests/add_test.ipynb"), "cell_id": "c1",
+                           "new_source": "pass\n", "edit_mode": "replace"})[0], True)
+check("NotebookEdit adding a cell passes",
+      run("NotebookEdit", {"notebook_path": os.path.join(root, "tests/add_test.ipynb"), "cell_id": "c1",
+                           "new_source": "assert add(2, 2) == 4\n", "edit_mode": "insert"})[0], False)
 
 check("English by default", "test" in reason and "Đổi" not in reason, True)
 os.makedirs(os.path.join(root, ".claude"), exist_ok=True)
@@ -103,7 +127,7 @@ check("Vietnamese when the project says so", "Đổi" in edit("tests/add.test.ts
 groups = json.load(open(os.path.join(HERE, "hooks.json"), encoding="utf-8"))["hooks"]["PreToolUse"]
 wired = {tool for group in groups for tool in group.get("matcher", "").split("|")
          if any(h["command"].endswith("/test-assert-guard") for h in group["hooks"])}
-check("wired for Edit, Write and Bash", {"Edit", "Write", "Bash"} <= wired, True)
+check("wired for Edit, Write, NotebookEdit and Bash", {"Edit", "Write", "NotebookEdit", "Bash"} <= wired, True)
 
 print(f"{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)

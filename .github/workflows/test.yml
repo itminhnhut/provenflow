@@ -1,0 +1,57 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Git identity (some tests make commits in temporary repos)
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+          git config --global init.defaultBranch main
+      - name: Tests
+        run: python3 scripts/test
+
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: JSON files parse
+        run: |
+          python3 -c "
+          import json, sys
+          for f in ['.claude-plugin/plugin.json', 'hooks/hooks.json']:
+              json.load(open(f, encoding='utf-8'))
+              print('ok', f)
+          "
+      - name: Every hook is executable and has a shebang
+        run: |
+          bad=0
+          for f in hooks/*; do
+            case "$f" in *.py|*.json) continue;; esac
+            [ -x "$f" ] && head -1 "$f" | grep -q '^#!' || { echo "not executable or no shebang: $f"; bad=1; }
+          done
+          exit $bad

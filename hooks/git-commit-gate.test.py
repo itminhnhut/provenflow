@@ -50,6 +50,30 @@ CASES = [
     ("a Python script holding [\"git\", \"add\"", "python3 stage.py", [typed("ok")], "deny"),
     ("a script without git commit/add runs", "bash plain.sh", [typed("ok")], "pass"),
     ("a script holding `git commit` after `commit`", "bash commit.sh", [typed("commit")], "pass"),
+    # Audit 2026-12-09: each of these ran a commit without the word.
+    ("a quoted git name", "\"git\" commit -m x", [typed("ok")], "deny"),
+    ("a subshell", "(git commit -m x)", [typed("ok")], "deny"),
+    ("a brace group", "{ git commit -m x; }", [typed("ok")], "deny"),
+    ("inside if/then", "if true; then git commit -m x; fi", [typed("ok")], "deny"),
+    ("`command git`", "command git commit -m x", [typed("ok")], "deny"),
+    ("`env git`", "env GIT_X=1 git commit -m x", [typed("ok")], "deny"),
+    ("an absolute git path", "/usr/bin/git commit -m x", [typed("ok")], "deny"),
+    ("`bash -c` with the commit in a string", "bash -c \"git commit -m x\"", [typed("ok")], "deny"),
+    ("`eval`", "eval 'git commit -m x'", [typed("ok")], "deny"),
+    ("a command substitution", "echo \"$(git commit -m x)\"", [typed("ok")], "deny"),
+    ("a heredoc fed to bash", "bash <<'MY-EOF'\ngit commit -m x\nMY-EOF", [typed("ok")], "deny"),
+    ("a here-string fed to bash", "bash <<< 'git commit -m x'", [typed("ok")], "deny"),
+    ("`git stage`", "git stage -A", [typed("ok")], "deny"),
+    ("`git merge` makes a commit", "git merge feat/x", [typed("ok")], "deny"),
+    ("`git cherry-pick`", "git cherry-pick abc123", [typed("ok")], "deny"),
+    ("`git revert`", "git revert HEAD", [typed("ok")], "deny"),
+    ("`git am`", "git am < x.patch", [typed("ok")], "deny"),
+    ("`python3 -c` running git commit", "python3 -c \"import subprocess; subprocess.run(['git', 'commit'])\"",
+     [typed("ok")], "deny"),
+    ("an alias for commit", "git ci -m x", [typed("ok")], "deny"),
+    ("a heredoc body that only mentions commit is text", "cat > /tmp/n.md <<'EOF'\ngit commit -m x\nEOF",
+     [typed("ok")], "pass"),
+    ("`git merge --abort` makes no commit", "git merge --abort", [typed("ok")], "pass"),
 ]
 SCRIPTS = {
     "commit.sh": "#!/bin/bash\ncd /repo\ngit -C /repo commit -m x\n",
@@ -60,6 +84,8 @@ SCRIPTS = {
 
 def run(command, entries):
     with tempfile.TemporaryDirectory() as folder:
+        subprocess.run(["git", "init", "-q", folder], check=True)
+        subprocess.run(["git", "-C", folder, "config", "alias.ci", "commit"], check=True)
         for name, text in SCRIPTS.items():
             with open(os.path.join(folder, name), "w", encoding="utf-8") as out:
                 out.write(text)

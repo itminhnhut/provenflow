@@ -9,7 +9,7 @@ import json
 import re
 import sys
 
-from _project import project_root, say
+from _project import project_root, read_payload, say
 
 AGENT_OUTPUT = re.compile(r"/tasks/a[0-9a-f]{16}\.output\b")
 
@@ -34,7 +34,7 @@ def target(payload: dict) -> str | None:
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
+        payload = read_payload()
         text = target(payload) if isinstance(payload, dict) else None
         found = bool(text and AGENT_OUTPUT.search(text))
     except Exception as error:  # a broken guard must never block a working command

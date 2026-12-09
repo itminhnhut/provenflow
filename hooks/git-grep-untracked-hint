@@ -11,6 +11,8 @@ import re
 import subprocess
 import sys
 
+from _project import read_payload
+
 GIT_GREP = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?grep\b")
 SCOPED = re.compile(r"--untracked|--cached|--no-index")
 
@@ -25,7 +27,7 @@ def untracked_count(root: str) -> int:
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
+        payload = read_payload()
         if not isinstance(payload, dict) or payload.get("tool_name") != "Bash":
             return 0
         tool_input = payload.get("tool_input")

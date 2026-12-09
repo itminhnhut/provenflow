@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import sys
 
+from _project import read_payload
+
 TO_MODEL = ("The user's request names a goal, not a list of steps. Finish it in this turn, check that the outcome "
             "the user wants really happens (run the behaviour; an edit being in the file is not the outcome), and "
             "open the reply with the result observed, or say it is not reached and why. Do not hand leftover work "
@@ -21,7 +23,7 @@ TO_MODEL = ("The user's request names a goal, not a list of steps. Finish it in 
 
 def main() -> int:
     try:
-        payload = json.loads(sys.stdin.read() or "{}")
+        payload = read_payload()
         if isinstance(payload, dict) and payload.get("hook_event_name") == "UserPromptSubmit":
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
                                                      "additionalContext": TO_MODEL}}))

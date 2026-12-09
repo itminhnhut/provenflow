@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests for leak-guard."""
-import json, os, subprocess, sys, tempfile
+import json, os, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOOK = os.path.join(HERE, "leak-guard")
@@ -35,6 +35,14 @@ DISPLAY = [
     ("kiểu token trong code để nguyên", "token: string; secretHash?: string\n", False, None),
     ("lời luật token=… để nguyên", "Không in `token=…` ra chat\n", False, None),
 
+    # Audit 2026-12-09: common key shapes outside a .env file.
+    ("API_TOKEN=… viết hoa bị che", "API_TOKEN=Zx81kq0Pz9aa\n", True, "Zx81kq0Pz9aa"),
+    ("password=… bị che", "db password=hunter2hunter\n", True, "hunter2hunter"),
+    ("GitHub token bị che", "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8" + "\n", True, "ghp_"),
+    ("key sk- bị che", "sk-ant-api03-" + "x" * 40 + "\n", True, "sk-ant-api03"),
+    ("AWS key id bị che", "AKIA" + "ABCDEFGHIJKLMNOP" + "\n", True, "AKIAABCDEFGHIJKLMNOP"),
+    ("private key bị che", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3Blbn\n", True, "PRIVATE KEY"),
+    ("max_tokens=4096 để nguyên", "max_tokens=4096000\n", False, None),
     ("link tài liệu để nguyên", "Nguồn: https://code.claude.com/docs/en/hooks.md\n", False, None),
     ("uuid của chính phiên để nguyên", f"log ở /tmp/{SESSION}/scratchpad/a.log\n", False, None),
     ("kiểu userId trong code để nguyên", "userId: string\n", False, None),
@@ -110,7 +118,18 @@ def main():
                           proc.returncode == 0 and HOST not in proc.stdout and "u_8812ab" not in proc.stdout
                           and proc.stdout.startswith("a "), repr(proc.stdout))
 
-    total = len(DISPLAY) + 9
+        # Audit 2026-12-09: a 300 KB tool output of blank-ish lines took 69 s (quadratic `^\s*` under re.M).
+        hostile = {**batch, "tool_calls": [{"tool_name": "Bash", "tool_response": " \n" * 150_000 + "x"}]}
+        started = time.monotonic()
+        out, code = run(root, hostile)
+        failures += check("PostToolBatch: 300 KB of blank lines in under 3 s", time.monotonic() - started < 3,
+                          f"{time.monotonic() - started:.1f}s")
+        context = (run(root, batch)[0] or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
+        home = os.path.expanduser("~")
+        failures += check("the filter path is shown under ~, not the user's home folder",
+                          home not in context or not HERE.startswith(home), repr(context))
+
+    total = len(DISPLAY) + 11
     if total < 25:  # an emptied case list must not read as green
         print(f"FAIL only {total} cases, expected at least 25")
         failures += 1

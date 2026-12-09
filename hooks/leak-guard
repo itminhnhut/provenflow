@@ -10,10 +10,17 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _project import say  # noqa: E402
+from _project import read_payload, say  # noqa: E402
 from _secrets import find, redact  # noqa: E402
 
-FILTER = "`<command> | " + os.path.join(os.path.dirname(os.path.abspath(__file__)), "_secrets.py") + "`"
+
+def filter_path() -> str:
+    """The filter's path, under `~` when it sits in the home folder: the user name stays out of the context."""
+    full, home = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_secrets.py"), os.path.expanduser("~")
+    return "~" + full[len(home):] if home not in ("", "/") and full.startswith(home + os.sep) else full
+
+
+FILTER = "`<command> | " + filter_path() + "`"
 
 
 def tool_text(call: dict) -> str:
@@ -58,9 +65,7 @@ def answer(payload: dict, root: str) -> dict | None:
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
-        if not isinstance(payload, dict):
-            return 0
+        payload = read_payload()
         root = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
         result = answer(payload, root)
         if result:

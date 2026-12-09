@@ -1,6 +1,6 @@
 {
   "name": "provenflow",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Plan, get approval, test, then report with evidence. Plus guards for commits, lost work, zsh slips and huge reads.",
   "author": { "name": "provenflow" },
   "homepage": "https://github.com/itminhnhut/provenflow",

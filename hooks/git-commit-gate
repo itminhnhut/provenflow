@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
-PreToolUse(Bash): `git add` and `git commit` run only when the user's latest message has a line
-starting with `commit`, typed in the command or inside a script it runs. Any crash passes.
+PreToolUse(Bash): `git add`, `git commit` and the other commands that make a commit (`stage`, `merge`,
+`cherry-pick`, `revert`, `am`, an alias for one) run only when the user's latest message has a line starting with
+`commit`. Seen also inside subshells, `bash -c`, `eval`, a heredoc fed to a shell, a script it runs and a
+`python -c`/`node -e` one-liner. Any crash passes, so the reader never raises and stays linear.
 """
 
 from __future__ import annotations
@@ -9,26 +11,30 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 
-from _project import project_root, say
+from _project import project_root, read_payload, say
+from _shell_words import SHELLS, commands, inline_script, operands
+from _shell_writes import git_sub
 
-HEREDOC_BODY = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", re.S)
-QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
-SPLIT = re.compile(r"&&|\|\||[;|&\n]")
-GLOBAL_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
-GATED = {"commit", "add"}
-SHELLS = {"bash", "sh", "zsh"}
-INTERPRETERS = {"python", "python3", "node"}
+GATED = {"commit", "add", "stage", "merge", "cherry-pick", "revert", "am"}
+NO_COMMIT = {"--abort", "--quit", "--skip"}  # `git merge --abort` makes no commit
+BUILTIN = {"status", "log", "diff", "show", "branch", "checkout", "switch", "restore", "reset", "fetch", "pull",
+           "push", "tag", "stash", "grep", "ls-files", "rev-parse", "config", "remote", "init", "clone", "worktree",
+           "blame", "describe", "reflog", "shortlog", "bisect", "clean", "mv", "rm", "notes", "submodule", "help",
+           "rebase", "archive", "format-patch", "apply", "ls-tree", "cat-file", "for-each-ref", "symbolic-ref"}
+INTERPRETERS = re.compile(r"^(?:python[\d.]*|node|ruby|perl)$")
 # An argv list in Python or JS: `["git", "commit"`, `['git', '-C', root, 'add'`. A string that only mentions
 # `git commit` (a test case, a docstring) is not a command: the first version matched those and refused its own test.
-ARGV_GIT = re.compile(r"""["']git["']\s*,\s*(?:["']-C["']\s*,\s*[^,\]]+,\s*)?["'](?:commit|add)["']""")
+ARGV_GIT = re.compile(r"""["']git["']\s*,\s*(?:["']-C["']\s*,\s*[^,\]]+,\s*)?["'](?:commit|add|stage)["']""")
+TEXT_GIT = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?(?:commit|add|stage)\b")
 SAID_COMMIT = re.compile(r"^\s*`?commit\b", re.I | re.M)
-REASON = ("`git commit`/`git add` run only when the user's latest message has a line starting with `commit`, "
-          "also when the command sits in a script. Not there: finish the report and ask the user to type "
-          "`commit`; do not retry this command or put it in a script.",
-          "`git commit`/`git add` chỉ chạy khi tin nhắn mới nhất của người dùng có dòng bắt đầu bằng `commit`, "
-          "kể cả khi nằm trong file script. Chưa có: báo cáo xong rồi xin "
+REASON = ("`git commit`/`git add` (and merge, cherry-pick, revert, am) run only when the user's latest message has a "
+          "line starting with `commit`, also when the command sits in a script. Not there: finish the report and "
+          "ask the user to type `commit`; do not retry this command or put it in a script.",
+          "`git commit`/`git add` (cả merge, cherry-pick, revert, am) chỉ chạy khi tin nhắn mới nhất của người dùng "
+          "có dòng bắt đầu bằng `commit`, kể cả khi nằm trong file script. Chưa có: báo cáo xong rồi xin "
           "người dùng gõ `commit`; không thử lại lệnh này, không đưa nó vào script.")
 
 
@@ -39,25 +45,46 @@ def script_text(path: str, cwd: str) -> str:
     return open(full, encoding="utf-8", errors="replace").read()
 
 
-def gated(command: str, cwd: str, depth: int = 0) -> bool:
-    """Whether any part of the command is `git [global options] commit|add …`, or runs a script that holds one."""
-    bare = QUOTED.sub("''", HEREDOC_BODY.sub("", command))
-    for part in SPLIT.split(bare):
-        words = part.split()
-        if len(words) > 1 and not words[1].startswith("-") and depth < 3:
-            if words[0] in SHELLS and gated(script_text(words[1], cwd), cwd, depth + 1):
+def alias(sub: str, cwd: str) -> str:
+    """What `git <sub>` stands for when `sub` is an alias, else ''."""
+    if sub in BUILTIN or not re.match(r"^[\w.-]+$", sub):
+        return ""
+    try:
+        done = subprocess.run(["git", "config", "--get", f"alias.{sub}"], cwd=cwd if os.path.isdir(cwd) else None,
+                              capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def commits(sub: str, args: list, cwd: str, depth: int) -> bool:
+    if sub in GATED:
+        return not (sub != "commit" and sub != "add" and NO_COMMIT & set(args))
+    meaning = alias(sub, cwd)
+    if not meaning or depth >= 3:
+        return False
+    return gated(meaning[1:], cwd, depth + 1) if meaning.startswith("!") else gated("git " + meaning, cwd, depth + 1)
+
+
+def gated(text: str, cwd: str, depth: int = 0) -> bool:
+    """Whether `text` runs a git command that makes a commit, itself or through a script or a one-liner."""
+    for command in commands(text):
+        name, args = command.name, command.args
+        if name == "git":
+            sub, rest = git_sub(args)
+            if sub and commits(sub, rest, cwd, depth):
                 return True
-            if words[0] in INTERPRETERS and ARGV_GIT.search(script_text(words[1], cwd)):
+        elif name in SHELLS and inline_script(command) is None and depth < 3:
+            files = operands(args)
+            if files and gated(script_text(files[0], cwd), cwd, depth + 1):
                 return True
-        if not words or words[0] != "git":
-            continue
-        index = 1
-        while index < len(words) and words[index].startswith("-"):
-            if words[index] in GLOBAL_WITH_VALUE:
-                index += 1
-            index += 1
-        if index < len(words) and words[index] in GATED:
-            return True
+        elif INTERPRETERS.match(name):
+            code = [args[i + 1] for i, word in enumerate(args[:-1]) if word in ("-c", "-e")]
+            files = [] if code else operands(args)[:1]
+            if any(ARGV_GIT.search(text) or TEXT_GIT.search(text) for text in code + [command.stdin]):
+                return True
+            if files and ARGV_GIT.search(script_text(files[0], cwd)):
+                return True
     return False
 
 
@@ -99,7 +126,7 @@ def latest_message(transcript: str) -> str:
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
+        payload = read_payload()
         command = (payload.get("tool_input") or {}).get("command")
         if not isinstance(command, str) or not gated(command, payload.get("cwd") or os.getcwd()):
             return 0

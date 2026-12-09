@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
 PreToolUse(Bash): refuse a git command that throws away uncommitted work (checkout --, restore,
-reset --hard, clean, stash, switch -f) and say what to run instead. Any crash passes.
+reset --hard, clean, stash, switch -f, rm -f, read-tree --reset, worktree remove --force, checkout-index -f) and say
+what to run instead, also inside subshells, `bash -c`, `eval` and a `/tmp` script. Any crash passes, so the reader
+never raises and stays linear.
 """
 
 from __future__ import annotations
@@ -12,15 +14,12 @@ import re
 import subprocess
 import sys
 
-from _project import project_root, say
+from _project import project_root, read_payload, say
 from _script_body import with_scripts
 from _shell_vars import expand
+from _shell_words import commands
 
-HEREDOC_BODY = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2\b", re.S)
-QUOTED = re.compile(r"'([^']*)'|\"([^\"]*)\"")
-SPLIT = re.compile(r"&&|\|\||[;|&\n]")
 REDIRECT = re.compile(r"^\d*[<>]")
-ASSIGNMENT = re.compile(r"^[A-Za-z_]\w*=")
 GLOBAL_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 REASON = ("This git command throws away uncommitted changes in the tree; other sessions may share this tree, "
           "so their work could be lost. Do not run it again. To drop your own edits: `git diff -- <file> > "
@@ -84,19 +83,27 @@ def tracked_file(spec: str, folder: str) -> bool:
     return listed.returncode == 0 and listed.stdout.splitlines() == [os.path.normpath(spec)]
 
 
-def unquote(match: re.Match) -> str:
-    """A quoted single word is that word (a path); quoted text with spaces or separators is not a command."""
-    text = match.group(1) if match.group(1) is not None else match.group(2)
-    return text if text and not re.search(r"\s|&&|\|\||[;|&]", text) else "''"
+def short(flags: set, letter: str) -> bool:
+    """True when a short flag group holds `letter`: `-rf` holds `f`."""
+    return any(re.match(rf"^-[a-zA-Z]*{letter}", flag) for flag in flags)
 
 
 def discards(sub: str, args: list, folder: str) -> bool:
     flags = {word for word in args if word.startswith("-")}
+    forced = short(flags, "f") or "--force" in flags
+    if sub == "rm":  # without -f git refuses to remove a file with changes; --cached keeps the file
+        return forced and "--cached" not in flags
+    if sub == "read-tree":
+        return "--reset" in flags and short(flags, "u")
+    if sub == "worktree":
+        return bool(args) and args[0] in ("remove", "rm") and forced
+    if sub == "checkout-index":
+        return forced
     if sub in ("checkout", "restore"):
         if sub == "restore" and flags & {"--staged", "-S"} and not flags & {"--worktree", "-W"}:
             return False
         specs, files = paths_named(args, folder)
-        forced = bool(flags & {"-f", "--force", "-p", "--patch"})
+        forced = forced or bool(flags & {"-p", "--patch"})
         if sub == "checkout" and not specs and not forced:
             return False  # a branch switch: git itself refuses to overwrite local changes
         return not (linked_tree(folder) and files and not forced)
@@ -112,17 +119,14 @@ def discards(sub: str, args: list, folder: str) -> bool:
 
 
 def reason(command: str, cwd: str) -> str | None:
-    # a `/tmp` script the command runs is judged as if typed
-    bare = QUOTED.sub(unquote, expand(HEREDOC_BODY.sub("", with_scripts(command))))
+    # a `/tmp` script the command runs is judged as if typed; subshells, `bash -c` and wrappers are flattened
     folder = cwd
-    for part in SPLIT.split(bare):
-        words = part.split()
-        while words and ASSIGNMENT.match(words[0]):  # `GIT_X=1 git checkout -- .` runs git all the same
-            words = words[1:]
-        if len(words) >= 2 and words[0] == "cd":
+    for found in commands(expand(with_scripts(command))):
+        words = found.words
+        if len(words) >= 2 and found.name == "cd":
             folder = os.path.join(folder, words[1])
             continue
-        if not words or words[0] != "git":
+        if found.name != "git":
             continue
         sub, args, tree = split_git(words, folder)
         if sub and discards(sub, args, tree):
@@ -132,7 +136,7 @@ def reason(command: str, cwd: str) -> str | None:
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
+        payload = read_payload()
         tool_input = payload.get("tool_input") if isinstance(payload, dict) else None
         command = tool_input.get("command") if isinstance(tool_input, dict) else None
         cwd = str(payload.get("cwd") or os.getcwd())

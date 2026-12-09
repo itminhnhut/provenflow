@@ -21,25 +21,67 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _project import TEST_PATH, approved, project_root, say, user_messages  # noqa: E402
+from _project import TEST_PATH, approved, project_root, read_payload, say, user_messages  # noqa: E402
+from _script_body import with_scripts  # noqa: E402
+from _shell_vars import expand  # noqa: E402
+from _shell_writes import written  # noqa: E402
 
 ASSERTION = re.compile(r"\bexpect\s*\(|\bassert|\.should\b|\bXCTAssert|\bt\.(?:Error|Fatal|Fail)|^\.?(?:not\.)?to[A-Z]")
 DISABLED = re.compile(r"\.(?:skip|only|todo|fixme)\(|\bx(?:it|describe|test)\(|@pytest\.mark\.(?:skip|xfail)|"
                       r"@unittest\.skip|\bt\.Skip\(|@Disabled\b|@Ignore\b")
-IN_PLACE = re.compile(r"\b(?:sed|perl)\b[^|;&]*\s-\w*i")
-TARGET = re.compile(r"(?:(?<![0-9&])>{1,2}|\btee(?:\s+-a)?)\s*['\"]?([^\s'\";&|<>]+)")
-CD = re.compile(r"^\s*(?:cd|pushd)\s+['\"]?([^\s'\";&|<>]+)")
 SECTION = "Old behaviour changed"
 
 
 def head_text(path: str) -> str | None:
     done = subprocess.run(["git", "-C", os.path.dirname(path) or ".", "show", f"HEAD:./{os.path.basename(path)}"],
-                          capture_output=True, text=True)
+                          capture_output=True, encoding="utf-8", errors="replace")
     return done.stdout if done.returncode == 0 else None
 
 
-def asserted(text: str) -> set:
-    return {line.strip() for line in text.splitlines() if ASSERTION.search(line.strip())}
+def active(text: str) -> list:
+    """The stripped lines that run: `/* … */` blocks and whole-line `//` or `#` comments are gone, so wrapping an
+    assertion in a comment drops it (found linearly; an unclosed `/*` runs to the end)."""
+    kept, pos = [], 0
+    while True:
+        start = text.find("/*", pos)
+        if start < 0:
+            kept.append(text[pos:])
+            break
+        kept.append(text[pos:start])
+        end = text.find("*/", start + 2)
+        pos = len(text) if end < 0 else end + 2
+    lines = (line.strip() for line in "".join(kept).splitlines())
+    return [line for line in lines if not line.startswith(("//", "#"))]
+
+
+def asserted(lines: list) -> set:
+    return {line for line in lines if ASSERTION.search(line)}
+
+
+def notebook_text(raw: str) -> str:
+    """A notebook's cell sources, one after another."""
+    try:
+        cells = json.loads(raw).get("cells", [])
+    except (ValueError, AttributeError, RecursionError):
+        return raw
+    return "\n".join("".join(cell.get("source", [])) if isinstance(cell.get("source"), list)
+                     else str(cell.get("source", "")) for cell in cells if isinstance(cell, dict))
+
+
+def notebook_after(raw: str, tool: dict) -> str:
+    """The cell sources once NotebookEdit has run."""
+    try:
+        cells = [cell for cell in json.loads(raw).get("cells", []) if isinstance(cell, dict)]
+    except (ValueError, AttributeError, RecursionError):
+        return ""
+    index = next((i for i, cell in enumerate(cells) if cell.get("id") == tool.get("cell_id")), None)
+    new = {"source": str(tool.get("new_source", ""))}
+    mode = tool.get("edit_mode") or "replace"
+    if mode == "insert":
+        cells.insert(0 if index is None else index + 1, new)
+    elif index is not None:
+        cells[index:index + 1] = [] if mode == "delete" else [new]
+    return notebook_text(json.dumps({"cells": cells}))
 
 
 def dropped(path: str, tool: dict) -> list:
@@ -47,13 +89,15 @@ def dropped(path: str, tool: dict) -> list:
     if head is None:
         return []
     current = open(path, encoding="utf-8", errors="replace").read() if os.path.isfile(path) else ""
-    if "content" in tool:
+    if path.endswith(".ipynb"):
+        head, current, after = notebook_text(head), notebook_text(current), notebook_after(current, tool)
+    elif "content" in tool:
         after = str(tool["content"])
     else:
         old, new = str(tool.get("old_string", "")), str(tool.get("new_string", ""))
         after = current.replace(old, new, -1 if tool.get("replace_all") else 1)
-    kept = {line.strip() for line in after.splitlines()}
-    lost = sorted(line for line in asserted(current) & asserted(head) if line not in kept)
+    kept = set(active(after))
+    lost = sorted(line for line in asserted(active(current)) & asserted(active(head)) if line not in kept)
     if len(DISABLED.findall(after)) > len(DISABLED.findall(head)):
         lost.append("(a test turned off: skip / only / todo)")
     return lost
@@ -71,15 +115,10 @@ def plan_names(root: str, name: str) -> bool:
 
 
 def shell_target(command: str, cwd: str) -> str | None:
-    folder = cwd
-    for part in re.split(r"[|;&\n]", command):
-        moved = CD.match(part)
-        if moved:
-            folder = os.path.join(folder, os.path.expanduser(moved.group(1)))
-        words = re.findall(r"[\w./@()-]+", part) if IN_PLACE.search(part) else []
-        for word in words + TARGET.findall(part):
-            if TEST_PATH.search(word) and os.path.isfile(os.path.join(folder, os.path.expanduser(word))):
-                return word
+    """An existing test file the command writes, moves, removes or checks out, also after a `cd` or in a subshell."""
+    for target in written(expand(with_scripts(command)), cwd):
+        if TEST_PATH.search(target) and os.path.isfile(target):
+            return os.path.relpath(target, cwd)
     return None
 
 
@@ -94,7 +133,7 @@ def verdict(payload: dict, root: str) -> str | None:
                   "changes. Use the Edit tool for test files.",
             f"Sửa file test có sẵn `{target}` bằng shell: guard không thấy assertion nào bị đổi. Dùng Edit để sửa "
             "file test.")
-    path = str(tool.get("file_path", ""))
+    path = str(tool.get("file_path") or tool.get("notebook_path") or "")
     if not TEST_PATH.search(path):
         return None
     lost = dropped(path, tool)
@@ -117,9 +156,7 @@ def verdict(payload: dict, root: str) -> str | None:
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
-        if not isinstance(payload, dict):
-            return 0
+        payload = read_payload()
         reason = verdict(payload, project_root(payload))
     except Exception as error:  # a broken guard must not lock every test edit
         print(f"test-assert-guard: {type(error).__name__}: {error}", file=sys.stderr)

@@ -9,7 +9,7 @@ import json
 import os
 import sys
 
-from _project import project_root, say
+from _project import project_root, read_payload, say
 
 # Read's own default size limit.
 MAX_WHOLE_READ_BYTES = 256 * 1024
@@ -36,7 +36,7 @@ def reason_for(tool_input: object, root: str) -> str | None:
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
+        payload = read_payload()
         reason = reason_for(payload.get("tool_input"), project_root(payload)) if isinstance(payload, dict) else None
     except Exception as error:  # a broken guard must never block a working read
         print(f"large-read-guard: {type(error).__name__}: {error}", file=sys.stderr)

@@ -12,14 +12,14 @@ import shutil
 import subprocess
 import sys
 
-from _project import say
+from _project import read_payload, say
 
 NEEDED = (".claude/provenflow.json", "docs/plans/", "docs/wiki/features/", "docs/wiki/research/")
 
 
 def project_root() -> str | None:
     try:
-        cwd = json.load(sys.stdin).get("cwd")
+        cwd = read_payload().get("cwd")
     except (ValueError, AttributeError):
         cwd = None
     folder = cwd if isinstance(cwd, str) and os.path.isdir(cwd) else os.getcwd()

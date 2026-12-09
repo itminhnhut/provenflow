@@ -12,12 +12,12 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _project import approval_word, project_root, settings  # noqa: E402
+from _project import approval_word, project_root, read_payload, settings  # noqa: E402
 
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
+        payload = read_payload()
     except ValueError:
         payload = {}
     root = project_root(payload if isinstance(payload, dict) else {})
