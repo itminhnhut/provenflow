@@ -16,7 +16,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOOKS = sorted(name for name in os.listdir(HERE) if os.path.isfile(os.path.join(HERE, name))
                and os.access(os.path.join(HERE, name), os.X_OK) and "." not in name)
-LIMIT = 5.0  # seconds; Claude Code's hook timeout is 60
+LIMIT = 15.0  # seconds. A 5 MB command takes ~1.5 s here and ~5.5 s on a shared CI runner; Claude Code kills a hook at 60 s, and the quadratic bug this guards against took 160 s
 failures = 0
 
 
@@ -24,7 +24,7 @@ def run(hook: str, raw: bytes, root: str, env: dict | None = None) -> tuple:
     started = time.monotonic()
     try:
         done = subprocess.run([sys.executable, "-B", os.path.join(HERE, hook)], input=raw, capture_output=True,
-                              env={**os.environ, "CLAUDE_PROJECT_DIR": root, **(env or {})}, cwd=root, timeout=20)
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": root, **(env or {})}, cwd=root, timeout=40)
     except subprocess.TimeoutExpired:
         return -1, "", "timed out", time.monotonic() - started
     return done.returncode, done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace"), \
