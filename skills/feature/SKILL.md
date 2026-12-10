@@ -12,7 +12,9 @@ Source files do not change before the user sends the approval word the session s
    cannot answer, once, in one batch.
 2. **Related code.** Read every file the change reaches: importers, tests, configs, docs that name it. First read
    what the team already knows: the plans and wiki pages that name those files (`grep -rl <FileName> docs/plans
-   docs/wiki`), and `docs/wiki/features/` for the feature. With `graphify-out/graph.json` present, `graphify affected
+   docs/wiki`), and `docs/wiki/features/` for the feature (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wiki-check" .
+   --list` prints every page with its title). A page is a starting point: where it and the code disagree, the code
+   is right and the page is corrected in this change. With `graphify-out/graph.json` present, `graphify affected
    "<path>" --depth 1` and `graphify explain "<exact name>"` give starting points; `git grep` decides the importer
    list (the graph misses mocks and dynamic imports). No `graphify query` for broad questions.
 3. **Pattern.** Find how the repo already does this kind of thing and follow it. Cite `file:line`.

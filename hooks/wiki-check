@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""
+SessionStart: when pages in `docs/wiki/` point at files, lines or pages that are gone, tell Claude which ones so it
+repairs them as it works; the user sees one line. A rename done outside Claude (a pull, an IDE) is caught here.
+
+Prints nothing when the wiki is clean or absent, and after a compaction (the session already heard it). Only paths
+are printed, never the text of a page. A crash prints nothing.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _project import project_root, read_payload, say  # noqa: E402
+from _wiki import PROBLEMS, WIKI, check, render  # noqa: E402
+
+SHOWN = 6
+SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "wiki-check")
+
+
+def main() -> int:
+    payload = read_payload()
+    root = project_root(payload)
+    if payload.get("source") == "compact" or not os.path.isdir(os.path.join(root, WIKI)):
+        return 0
+    count, found = check(root, stale=False)
+    found = [row for row in found if row[0] in PROBLEMS]
+    if not found:
+        return 0
+    context = (f"provenflow wiki-check: {len(found)} references in {WIKI}/ no longer hold (a page names a file, "
+               "line or page that moved or is gone):\n" + "\n".join(render(count, found, SHOWN)[1:])
+               + "\nFix these pages during the first task of this session that changes files (`moved`: write the "
+               "new path; `missing`, `line`, `link`: read the code and rewrite or remove that part; set the page's "
+               "`updated:`), and say in your report which pages you fixed. Wiki pages need no approval. The full "
+               f"list: python3 \"{SCRIPT}\" . A false alarm goes into "
+               "`wikiIgnore` in .claude/provenflow.json.")
+    shown = say(root, f"provenflow: {len(found)} references in {WIKI}/ point at files that moved or are gone. "
+                      "Claude repairs those pages as it works.",
+                f"provenflow: {len(found)} chỗ trong các trang {WIKI}/ trỏ tới file đã dời hoặc đã xoá. "
+                "Claude sẽ sửa các trang đó trong lúc làm việc.")
+    print(json.dumps({"systemMessage": shown,
+                      "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}},
+                     ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as error:  # a broken reminder must not break the session start
+        print(f"wiki-check: {type(error).__name__}: {error}", file=sys.stderr)
+        sys.exit(0)

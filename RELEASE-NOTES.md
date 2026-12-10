@@ -2,6 +2,16 @@
 
 After an update, run `/reload-plugins`. How to update: [docs/install.md](docs/install.md#update).
 
+## Unreleased
+
+- New: `wiki-check` keeps `docs/wiki/` true without a command to remember. A script with no model in it
+  (`scripts/wiki-check`) finds pages that name a file, a line or a page that moved or is gone, and notes pages older
+  than the code they list. It runs at session start (hook `wiki-check`: Claude is told which pages to repair, you see
+  one line, nothing when clean) and in `/provenflow:done-check`. `"wikiIgnore"` in `.claude/provenflow.json`
+  silences a false alarm; the exit code makes it usable in CI. See docs/knowledge.md "Keeping the wiki true".
+- `/provenflow:feature` and `/provenflow:bug`: a wiki page is a starting point; where it and the code disagree, the
+  code is right and the page is corrected in the same change.
+
 ## 0.3.0 (2026-12-09)
 
 Security hardening and a test runner, for public use.

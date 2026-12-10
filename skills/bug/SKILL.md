@@ -9,7 +9,8 @@ Reply in the user's language, in plain words. A cause is a line of code, not a t
 
 1. **Symptom.** Say it as the user sees it: do X, Y goes wrong. Note when it last worked, if known.
 2. **Related code.** Read what the symptom reaches, including tests and callers. Earlier plans and wiki pages that
-   name those files come first (`grep -rl <FileName> docs/plans docs/wiki`). With `graphify-out/graph.json`
+   name those files come first (`grep -rl <FileName> docs/plans docs/wiki`). A page is a starting point: where it
+   and the code disagree, the code is right and the page is corrected with the fix. With `graphify-out/graph.json`
    present, `graphify affected "<name or path>" --depth 1` finds callers; `git grep` confirms them.
 3. **Failing test.** Write a test that fails because of this bug. Run it and keep the output. Change one thing at a
    time while reproducing.

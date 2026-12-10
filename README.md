@@ -82,6 +82,11 @@ changed before saying it works; with no shell, start no agent for that and say w
 to run `/provenflow:setup`; when the project uses graphify and this machine has none, it gives the install line.
 Nothing missing: it says nothing.
 
+`wiki-check` runs at session start too. When a page in `docs/wiki/` names a file, a line or a page that moved or is
+gone (a rename in your IDE, a pull), it tells Claude which ones and Claude repairs those pages as it works; you see
+one line. `/provenflow:done-check` runs the same check before every report, so you never run it yourself. Clean
+wiki: it says nothing. It reads only and uses no model; details and CI use: [docs/knowledge.md](docs/knowledge.md#keeping-the-wiki-true).
+
 `goal-reminder` puts one line beside every prompt: a request is a goal; finish it and check that the outcome really
 happens.
 

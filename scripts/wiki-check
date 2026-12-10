@@ -1,0 +1,45 @@
+#!/usr/bin/env python3
+"""
+Check `docs/wiki/` for pages that point at files, lines or pages that are no longer there. Reads only; no model.
+
+    wiki-check <project> [--max N] [--list]
+
+Prints one line per finding and exits 1 when a page is wrong (`missing`, `moved`, `line`, `link`), so it can run in
+CI. A `stale` line is a note, not an error: a file the page lists in `files:` changed after the page's `updated:`.
+--list prints every page with its title instead. Silence a false alarm with `"wikiIgnore": ["glob", ...]` in
+`.claude/provenflow.json` (matched against the page path and the target). What is judged: hooks/_wiki.py.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks"))
+from _wiki import PROBLEMS, WIKI, check, render, titles  # noqa: E402
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Find wiki pages that point at code or pages that are gone.")
+    parser.add_argument("project")
+    parser.add_argument("--max", type=int, default=50, help="lines to print (default 50)")
+    parser.add_argument("--list", action="store_true", help="print every page with its title")
+    args = parser.parse_args()
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    root = os.path.realpath(args.project)
+    if not os.path.isdir(os.path.join(root, WIKI)):
+        print(f"wiki-check: no {WIKI}/ in {args.project}; nothing to check")
+        return 0
+    if args.list:
+        print("\n".join(titles(root)))
+        return 0
+    count, found = check(root)
+    print("\n".join(render(count, found, max(args.max, 0))))
+    return 1 if any(row[0] in PROBLEMS for row in found) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

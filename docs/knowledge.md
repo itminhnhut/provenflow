@@ -19,6 +19,36 @@ docs/
 
 Nothing else is needed: no server, no account. Obsidian and graphify below are optional.
 
+## Keeping the wiki true
+
+A wiki written by a model and checked by the same model stays wrong: it agrees with itself. So the checking is a
+script with no model in it, and it runs without being asked: at every session start, and inside
+`/provenflow:done-check` before a report. Claude repairs what it finds; you are told in one line.
+
+```
+python3 scripts/wiki-check .            # from the plugin folder: one line per finding, exit 1 when a page is wrong
+```
+
+| Finding | Meaning |
+|---|---|
+| `missing` | a file in the page's `files:` / `plans:`, or a `path/file.ext` in backticks, is not in the project |
+| `moved` | the same, and one file with that name exists elsewhere: the line says where |
+| `line` | `path/file.ext:120` names a line past the end of the file |
+| `link` | a Markdown link to a local file that is not there; a link written from the project root gets the path that works from the page |
+| `stale` | a note, not an error: a file in `files:` was committed after the page's `updated:` date |
+
+What it reads is what a page states, so no project layout is assumed: the front matter, paths in backticks in
+`docs/wiki/features/` pages whose first folder exists in the project (a path written from inside a package is
+found), and Markdown links. Code blocks are skipped; research pages quote other projects, so their backticked paths
+are not judged. A plan missing while `docs/plans/` is kept local is not judged.
+
+- **A false alarm**: add a glob to `"wikiIgnore": []` in `.claude/provenflow.json`; it is matched against the page
+  path and against the target.
+- **Teammates who do not use Claude**: run the command in CI; the exit code fails the job.
+- **Not checked**: whether the prose of a page is still right (the skills treat a page as a starting point and the
+  code as the truth), Obsidian `[[links]]` (Obsidian shows those itself), links to the web, front matter lists
+  that span several lines in `[a, b]` form.
+
 ## Who sees what
 
 | Choice | Effect |

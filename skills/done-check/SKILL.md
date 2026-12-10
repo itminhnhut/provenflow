@@ -16,7 +16,11 @@ The user must not be the one who finds what a careful second look would have fou
 4. **Review once** when source changed: the `reviewer` agent, then the `receiving-review` skill on its findings.
 5. **Knowledge** (when `docs/wiki/` exists): a finished feature writes or updates `docs/wiki/features/<name>.md`
    (template: `${CLAUDE_PLUGIN_ROOT}/templates/wiki-feature.md`), saying how it works now; the plan's `status`
-   becomes `done`. A bug whose cause teaches a rule adds that rule, with its test, to the feature page.
+   becomes `done`. A bug whose cause teaches a rule adds that rule, with its test, to the feature page. Then run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wiki-check" .` and repair what it lists before the report: `moved` →
+   write the new path; `missing`, `line`, `link` → read the code and rewrite or remove that part; `stale` → read
+   the page against the code, correct it, set `updated:`. A false alarm goes into `wikiIgnore` in
+   `.claude/provenflow.json`, with a word to the user.
 6. **Report**, in the user's language. Headings and the last line follow `.claude/provenflow.json`: English by
    default, Vietnamese (**Đã kiểm**, **Chưa kiểm**, "gõ `commit` để commit") when it has `"language": "vi"`; use
    one set only:
